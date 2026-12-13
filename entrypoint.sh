@@ -38,11 +38,12 @@ upload)
         exit 1
     fi
     echo "...project: $(mask "$PROJECT_NAME")"
-    # Keep the key out of every process listing and log: move it to the variable ts-scan
-    # reads itself (click auto envvar TS_UPLOAD_API_KEY) and drop the original. The key is
-    # never echoed; GitHub masks secret inputs in the log by itself.
-    export TS_UPLOAD_API_KEY="$API_KEY"
-    unset API_KEY
+    # The scan runs npm/mvn/gradle on untrusted workspace code, so the key must not be in its
+    # environment. Keep it in an unexported shell variable, drop it from the environment, and
+    # hand it to the one command that needs it (ts-scan upload reads TS_UPLOAD_API_KEY itself).
+    # The key is never echoed; GitHub masks secret inputs in the log by itself.
+    upload_key="$API_KEY"
+    unset API_KEY INPUT_API_KEY TS_UPLOAD_API_KEY
 
     scan_args=()
     TAG="${TAG:-${GITHUB_SHA:-}}"
@@ -55,17 +56,18 @@ upload)
 
     if [ -f "$SCAN_FILE" ]; then
         echo "...uploading scan result to TrustSource..."
-        ts-scan upload --project-name "$PROJECT_NAME" "$SCAN_FILE"
+        TS_UPLOAD_API_KEY="$upload_key" ts-scan upload --project-name "$PROJECT_NAME" "$SCAN_FILE"
     else
         echo "Error: scan produced no result file"
         exit 1
     fi
+    unset upload_key
     echo "...end (upload completed)"
     ;;
 
 verify)
     # No API key is needed or read in this mode.
-    unset API_KEY TS_UPLOAD_API_KEY
+    unset API_KEY INPUT_API_KEY TS_UPLOAD_API_KEY
     inconclusive() {
         echo "...inconclusive: $1"
         set_output result inconclusive
@@ -85,11 +87,16 @@ verify)
     echo "...checking resolved components against the payload..."
     rc=0
     PYTHONPATH="$ACTION_DIR${PYTHONPATH:+:$PYTHONPATH}" "${PYTHON:-python3}" -m tsverify \
-        --payload "$PAYLOAD" --scan "$SCAN_FILE" || rc=$?
+        --payload "$PAYLOAD" --scan "$SCAN_FILE" --workspace "${GITHUB_WORKSPACE:-$(pwd)}" || rc=$?
     case "$rc" in
         0) echo "...end (pass)" ;;
         1) echo "...end (fail)" ;;
-        *) echo "...end (inconclusive)"; rc=2 ;;
+        2) echo "...end (inconclusive)" ;;
+        *) # the checker died without a verdict: never a pass, never a plain fail
+           set_output result inconclusive
+           set_output failures 0
+           echo "...end (inconclusive: checker exited with $rc)"
+           rc=2 ;;
     esac
     exit "$rc"
     ;;

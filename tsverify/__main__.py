@@ -5,7 +5,11 @@ import os
 import secrets
 import sys
 
-from .check import ScanError, clean, collect_components, load_scan, read_json, verify
+try:
+    from .check import ScanError, clean, collect_components, load_scan, read_json, verify
+    _IMPORT_ERROR = None
+except Exception as _e:  # a broken install must not look like a plain "fail" (exit 1)
+    _IMPORT_ERROR = _e
 
 
 def _out(result: str, failures: int):
@@ -37,6 +41,10 @@ def main(argv=None) -> int:
     ap.add_argument("--scan", required=True)
     ap.add_argument("--workspace", help="the payload must resolve to a path inside this directory")
     a = ap.parse_args(argv)
+    if _IMPORT_ERROR is not None:
+        print(f"inconclusive: checker not importable: {type(_IMPORT_ERROR).__name__}")
+        _out("inconclusive", 0)
+        return 2
     try:
         if a.workspace and not _inside(a.payload, a.workspace):
             raise ScanError("payload path is outside the workspace")

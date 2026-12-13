@@ -103,7 +103,9 @@ def test_verify_payload_outside_workspace_is_inconclusive(env):
 
 def test_verify_crash_of_checker_is_inconclusive(env):
     e, work, tmp = env
-    r, o, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "4.17.20"), PYTHON="/bin/false")
+    (tmp / "crash").write_text("#!/bin/sh\nexit 139\n")
+    (tmp / "crash").chmod(0o755)
+    r, o, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "4.17.20"), PYTHON=str(tmp / "crash"))
     assert r.returncode == 2 and o["result"] == "inconclusive"
 
 
