@@ -6,7 +6,18 @@
 # never as a command line argument, and never printed.
 set -euo pipefail
 
+# Re-exec once so the API key is never in the environment of this long-lived process: `unset` does not
+# change the initial environ that /proc/<pid>/environ shows, and the scanners (npm, mvn, ...) run
+# untrusted workspace code as root. The key travels to the clean process through fd 3 only.
+if [ -z "${_TS_CLEAN:-}" ]; then
+    exec env -u API_KEY -u INPUT_API_KEY -u TS_UPLOAD_API_KEY _TS_CLEAN=1 "$BASH" "$0" "$@" 3<<<"${API_KEY:-${INPUT_API_KEY:-}}"
+fi
+upload_key=""
+read -r upload_key <&3 || true
+exec 3<&-
+
 ACTION_DIR="${ACTION_DIR:-/}"
+LIB_DIR="${LIB_DIR:-/opt/ts-scan-action}"  # contains the tsverify package
 SCAN_FILE="${SCAN_FILE:-/tmp/scan.json}"
 VERSION="$(tr -d '[:space:]' < "$ACTION_DIR/VERSION")"
 MODE="${MODE:-upload}"
@@ -14,6 +25,17 @@ MODE="${MODE:-upload}"
 mask() { # first five characters, then ***
     local s="$1"
     if [ "${#s}" -le 5 ]; then printf '***'; else printf '%s***' "${s:0:5}"; fi
+}
+
+# Run a command whose output is not trusted (scanners run workspace code): between the stop-commands
+# line and its random resume token the runner does not interpret ::error::, ::add-mask:: and friends.
+fenced() {
+    local token rc=0
+    token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
+    echo "::stop-commands::$token"
+    "$@" || rc=$?
+    echo "::$token::"
+    return "$rc"
 }
 
 set_output() { # name value
@@ -33,18 +55,11 @@ upload)
         echo "Error: project_name is required in upload mode"
         exit 1
     fi
-    if [ -z "${API_KEY:-}" ]; then
+    if [ -z "$upload_key" ]; then
         echo "Error: api_key is required in upload mode"
         exit 1
     fi
     echo "...project: $(mask "$PROJECT_NAME")"
-    # The scan runs npm/mvn/gradle on untrusted workspace code, so the key must not be in its
-    # environment. Keep it in an unexported shell variable, drop it from the environment, and
-    # hand it to the one command that needs it (ts-scan upload reads TS_UPLOAD_API_KEY itself).
-    # The key is never echoed; GitHub masks secret inputs in the log by itself.
-    upload_key="$API_KEY"
-    unset API_KEY INPUT_API_KEY TS_UPLOAD_API_KEY
-
     scan_args=()
     TAG="${TAG:-${GITHUB_SHA:-}}"
     BRANCH="${BRANCH:-${GITHUB_REF_NAME:-}}"
@@ -52,11 +67,11 @@ upload)
     [ -n "$BRANCH" ] && scan_args+=(--branch "$BRANCH")
 
     echo "...scanning workspace..."
-    ts-scan scan ${scan_args[@]+"${scan_args[@]}"} -o "$SCAN_FILE" "$(pwd)"
+    fenced ts-scan scan ${scan_args[@]+"${scan_args[@]}"} -o "$SCAN_FILE" "$(pwd)"
 
     if [ -f "$SCAN_FILE" ]; then
         echo "...uploading scan result to TrustSource..."
-        TS_UPLOAD_API_KEY="$upload_key" ts-scan upload --project-name "$PROJECT_NAME" "$SCAN_FILE"
+        TS_UPLOAD_API_KEY="$upload_key" fenced ts-scan upload --project-name "$PROJECT_NAME" "$SCAN_FILE"
     else
         echo "Error: scan produced no result file"
         exit 1
@@ -66,8 +81,8 @@ upload)
     ;;
 
 verify)
-    # No API key is needed or read in this mode.
-    unset API_KEY INPUT_API_KEY TS_UPLOAD_API_KEY
+    # No API key is needed or read in this mode (it was dropped by the re-exec above).
+    upload_key=""
     inconclusive() {
         echo "...inconclusive: $1"
         set_output result inconclusive
@@ -79,15 +94,18 @@ verify)
     [ -f "$PAYLOAD" ] || inconclusive "payload file not found: $PAYLOAD"
 
     echo "...scanning workspace..."
-    if ! ts-scan scan -o "$SCAN_FILE" "$(pwd)"; then
+    if ! fenced ts-scan scan -o "$SCAN_FILE" "$(pwd)"; then
         inconclusive "ts-scan failed"
     fi
     [ -f "$SCAN_FILE" ] || inconclusive "scan produced no result file"
 
     echo "...checking resolved components against the payload..."
     rc=0
-    PYTHONPATH="$ACTION_DIR${PYTHONPATH:+:$PYTHONPATH}" "${PYTHON:-python3}" -m tsverify \
-        --payload "$PAYLOAD" --scan "$SCAN_FILE" --workspace "${GITHUB_WORKSPACE:-$(pwd)}" || rc=$?
+    # Isolated mode (-I): neither the current directory (the untrusted workspace) nor PYTHON* variables
+    # reach sys.path, so planted json.py or tsverify/ files cannot run.
+    env -u PYTHONPATH -u PYTHONHOME -u PYTHONSTARTUP "${PYTHON:-python3}" -I -c \
+        'import sys; sys.path.insert(0, sys.argv[1]); from tsverify.__main__ import main; sys.exit(main(sys.argv[2:]))' \
+        "$LIB_DIR" --payload "$PAYLOAD" --scan "$SCAN_FILE" --workspace "${GITHUB_WORKSPACE:-$(pwd)}" || rc=$?
     case "$rc" in
         0) echo "...end (pass)" ;;
         1) echo "...end (fail)" ;;

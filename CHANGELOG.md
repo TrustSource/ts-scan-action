@@ -27,6 +27,8 @@ and is printed in the first line of every run log.
 ### Known limitations
 - Upstream ts-scan 2.0.0: Python packages are resolved from the scanner's own environment, so verify on pypi
   is limited; `ts-scan upload` exits 0 when the transfer fails.
+- Scanners (npm, Maven, ts-scan itself) execute workspace code as root in the container. It can still reach
+  the runner's file-command files (e.g. `GITHUB_OUTPUT`); the checker writes its outputs last, so its verdict wins.
 - Follow-ups: hash-pinned/constrained installation of the ts-scan commit (`--require-hashes`, constraints
   file) and a dependabot entry for pip are not part of 2.0.0.
 - Payload fields `allowRemoval` and the `ecosystem` spellings are assumptions pending ts-autofix #13.
@@ -39,4 +41,9 @@ and is printed in the first line of every run log.
 - Verify output: untrusted values (package names, ids, versions) are sanitised and fenced with
   `::stop-commands::`; payload and scan result are capped at 10 MB, versions and range clauses at 128
   characters; the payload must lie inside the workspace.
+- The entrypoint re-executes itself so the API key is not in the environment (`/proc/<pid>/environ`) of the
+  process that runs the scanners; the key reaches only `ts-scan upload`, through a file descriptor.
+- The checker runs in Python isolated mode (`-I`) from `/opt/ts-scan-action`: planted `json.py`, `tsverify/`
+  or `PYTHONPATH` in the workspace cannot run in it.
+- Scanner output is fenced with a random `::stop-commands::` token so workspace code cannot emit workflow commands.
 - An empty scan, empty `changes`, or any checker crash is `inconclusive`, never a pass.

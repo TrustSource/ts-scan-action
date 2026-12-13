@@ -17,7 +17,7 @@ RUN apt-get update \
 
 COPY VERSION /VERSION
 COPY entrypoint.sh /entrypoint.sh
-COPY tsverify /tsverify
+COPY tsverify /opt/ts-scan-action/tsverify
 RUN chmod +x /entrypoint.sh
 
 # The base image sets ENTRYPOINT ["ts-scan"] and WORKDIR /tmp/ts-scan; both are replaced here.

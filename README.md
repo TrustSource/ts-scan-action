@@ -91,6 +91,7 @@ Assumptions pending ts-autofix #13 (payload contract): the `allowRemoval` field,
 
 - ts-scan 2.0.0 resolves Python packages from the environment it runs in, not from lock files (upstream ts-scan issue). Verify on pypi can report `unresolved` or the container's version.
 - `ts-scan upload` 2.0.0 exits 0 when the transfer fails ("Transfer failed" is printed); the action cannot tell (upstream ts-scan issue, unchanged from v1).
+- Scanners run workspace code as root in the container. The API key is kept out of their environment (re-exec, fd 3); their output is fenced against workflow commands; the verify checker runs isolated (`python -I`). Workspace code can still reach the runner's file-command files; the checker writes its outputs last.
 - The image is amd64 only (the base image is).
 
 ## Security notes
@@ -125,6 +126,7 @@ The image has two pins in the `Dockerfile`:
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 pytest -q && shellcheck entrypoint.sh
+# opt-in tests inside the image (/proc/1/environ): RUN_DOCKER_TESTS=1 pytest tests/test_docker.py
 docker build -t ts-scan-action . 
 ```
 
