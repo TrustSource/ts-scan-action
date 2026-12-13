@@ -4,30 +4,37 @@
 
 A GitHub Action that scans your repository for dependencies and security vulnerabilities using the TrustSource [ts-scan](https://github.com/TrustSource/ts-scan) tool.
 
+Version: see [`VERSION`](VERSION) and [`CHANGELOG.md`](CHANGELOG.md). The version is printed in the first line of every run.
+
 ## Features
 
-- Scans multiple dependency management systems (NPM, Maven, Gradle,  Python, Nuget)
-- Runs in a secure Docker container
-- Easy integration with existing workflows
+- Scans multiple dependency management systems (npm, Maven, Python, ...)
+- `upload` mode (default): scan and upload the result to TrustSource
+- `verify` mode: scan and check the result against a payload of fixes, no upload and no secret
+- Runs in a Docker container
 
 ## Inputs
 
-| Input | Description | Required |
-|-------|-------------|----------|
-| `api_key` | TrustSource API key for authentication | Yes |
-| `project_name` | Name of the project to scan in TrustSource | Yes |
+| Input | Mode | Description | Required | Default |
+|-------|------|-------------|----------|---------|
+| `mode` | both | `upload` or `verify` | No | `upload` |
+| `project_name` | upload | Name of the project in TrustSource | In upload mode | |
+| `api_key` | upload | TrustSource API key | In upload mode | |
+| `tag` | upload | VCS tag or commit SHA stored with the scan | No | `${{ github.sha }}` |
+| `branch` | upload | VCS branch stored with the scan | No | `${{ github.ref_name }}` |
+| `payload` | verify | Path (relative to the workspace) of the payload JSON | In verify mode | |
 
+Outputs (verify mode): `result` (`pass`, `fail`, `inconclusive`) and `failures` (number of failing checks).
 
 ## Usage
 
-### Basic Usage
+### Upload (unchanged from v1)
 
 ```yaml
 name: Dependency Scan
 on:
   push:
     branches: [ main ]
-
   pull_request:
     branches: [ main ]
 
@@ -37,41 +44,78 @@ jobs:
     steps:
       - name: Checkout code
         uses: actions/checkout@v4
-        
+
       - name: Run TrustSource Scan
-        uses: TrustSource/ts-scan-action@v1
+        uses: TrustSource/ts-scan-action@v2
         with:
           project_name: 'my-awesome-project'
           api_key: ${{ secrets.TRUSTSOURCE_API_KEY }}
 ```
 
+The scan carries the commit SHA and branch (`ts-scan scan --tag --branch`), so a later analysis can be tied to a commit.
+
+### Verify
+
+```yaml
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - id: verify
+        uses: TrustSource/ts-scan-action@v2
+        with:
+          mode: verify
+          payload: .autofix/payload.json
+      - run: echo "result=${{ steps.verify.outputs.result }} failures=${{ steps.verify.outputs.failures }}"
+        if: always()
+```
+
+Verify mode scans the workspace and checks, for every entry of `changes[]` in the payload:
+
+- every resolved version of the package is `>= target` and, if `targetMax` is set, `<= targetMax` (null: no upper bound);
+- no advisory `affected` range matches any resolved version (comma = AND, list = OR);
+- a package missing from the resolved tree is `unresolved` and fails, unless the change sets `"allowRemoval": true`.
+
+Payload fields used: `changes[].package`, `ecosystem` (`npm`, `pypi`/`pip`, `maven`), optional `purl`, `target`, `targetMax`, `allowRemoval`, `advisories[].id`, `advisories[].affected`.
+
+Exit code 0: all pass. 1: at least one change fails, each is listed with package, resolved versions and violated rule (`below-target`, `above-target-max`, `still-affected`, `unresolved`, `unparsable-version`, `unparsable-range`). 2 (`inconclusive`): scan unavailable or unparsable, payload unreadable. Inconclusive is never a pass.
+
+Limits:
+- Version order: npm uses SemVer, pypi PEP 440 (`packaging`), maven a numeric comparator that is not the full Maven `ComparableVersion` (unknown qualifiers rank low; `1.0-1` is read as `1.0.1`).
+- ts-scan 2.0.0 resolves Python packages from the environment it runs in (importlib metadata), not from lock files. In the action container that is the container, so a Python package from the workspace can be `unresolved` or show the container's version. Treat pypi verification as limited until ts-scan reads lock files.
+- Only npm and Maven tooling is in the image. Gradle, .NET and Mono were part of the former `trustsource/ts-scan` base image and are not included.
+
+## Security notes
+
+- The API key is passed to ts-scan **only through the environment** (`TS_UPLOAD_API_KEY`, the variable ts-scan reads itself). It is never a command line argument (those show up in process listings) and is never printed. Store it as a GitHub secret.
+- Verify mode needs **no secrets**: do not pass `api_key` to it.
+- Third-party actions in this repository's CI are pinned by commit SHA.
+
+## ts-scan version pin
+
+The image installs ts-scan 2.0.0 from an exact commit, because 2.0.0 is not yet published on PyPI or Docker Hub (latest there: 1.10.0, which scans its own environment rather than the workspace). To update the pin, change the build args `TS_SCAN_VERSION` and `TS_SCAN_REF` in the `Dockerfile` (tag or commit SHA of the new release) and rebuild. Once a release is on PyPI, replace the git install by `pip install ts-scan==<version>`. Dependabot cannot update this pin; review ts-scan releases manually.
+
+## Roadmap
+
+- `module` input (module id, so an upload always lands in the intended module): **not part of 2.0.0**, decision pending (jThOrg#58). ts-scan has no module option today.
+
 ## Setup
 
-### 1. Get your TrustSource API Key
+1. Get your TrustSource API key (Administration / Scanners & API Keys).
+2. Add it as repository secret `TRUSTSOURCE_API_KEY` (Settings, Secrets and variables, Actions).
+3. Create a workflow from the usage example above.
 
-1. Log in to your [TrustSource account](https://app.trustsource.io/)
-2. Navigate to your account settings (Administration/Scanners&API Keys)
-3. Generate or copy your API key
+## Development
 
-### 2. Add API Key to GitHub Secrets
+```sh
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements-dev.txt
+pytest -q && shellcheck entrypoint.sh
+docker build -t ts-scan-action . 
+```
 
-1. Go to your repository settings
-2. Navigate to "Secrets and variables" → "Actions"
-3. Click "New repository secret"
-4. Name: `TRUSTSOURCE_API_KEY`
-5. Value: Your TrustSource API key
-
-### 3. Create Workflow File
-
-Create `.github/workflows/security-scan.yml` in your repository with the usage example above.
-
-
-## Repository Access
-
-The action has full access to the repository content where it's executed, allowing it to:
-- Read dependency files
-- Analyze project structure
-- Access source code for scanning
+`tests/fixtures/scan-npm.json` and `scan-pypi.json` are real `ts-scan scan -o` output (ts-scan 2.0.0, paths replaced); `scan-maven-synthetic.json` is written by hand in the same structure.
 
 ## License
 
@@ -79,7 +123,6 @@ This project is licensed under the terms specified in the LICENSE file.
 
 ## Support
 
-For issues related to:
-- **GitHub Action**: Create an issue in this repository
-- **TrustSource Platform**: Contact TrustSource support
-- **TS-Scan Tool**: Refer to [TrustSource documentation](https://trustsource.github.io/ts-scan/)
+- **GitHub Action**: create an issue in this repository
+- **TrustSource platform**: contact TrustSource support
+- **ts-scan**: see the [TrustSource documentation](https://trustsource.github.io/ts-scan/)
