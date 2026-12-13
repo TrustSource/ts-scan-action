@@ -15,6 +15,8 @@ SECRET = "sekrit-api-key-0123456789"
 STUB = """#!/bin/bash
 # records argv and the key variable, never the key itself
 echo "$@" >> "$STUB_LOG"
+[ "$1" = scan ] && [ -r "/proc/$PPID/environ" ] && tr '\\0' '\\n' < "/proc/$PPID/environ" > "$STUB_LOG.ppid"
+[ "$1" = scan ] && [ -n "${STUB_SCAN_ECHO:-}" ] && echo "$STUB_SCAN_ECHO"
 echo "KEYENV=${TS_UPLOAD_API_KEY:-}" >> "$STUB_LOG.env"
 env > "$STUB_LOG.env.$1"
 if [ "$1" = scan ]; then
@@ -35,7 +37,7 @@ def env(tmp_path):
     stub.chmod(stub.stat().st_mode | stat.S_IEXEC)
     work = tmp_path / "ws"
     work.mkdir()
-    e = {"PATH": f"{bindir}:{os.environ['PATH']}", "ACTION_DIR": str(ROOT),
+    e = {"PATH": f"{bindir}:{os.environ['PATH']}", "ACTION_DIR": str(ROOT), "LIB_DIR": str(ROOT),
          "SCAN_FILE": str(tmp_path / "scan.json"), "STUB_LOG": str(tmp_path / "stub.log"),
          "STUB_SCAN_JSON": str(FX / "scan-npm.json"), "GITHUB_OUTPUT": str(tmp_path / "out"),
          "PYTHON": sys.executable, "GITHUB_SHA": "deadbeef1234", "GITHUB_REF_NAME": "main",
@@ -175,3 +177,58 @@ def test_verify_missing_payload_is_inconclusive(env):
     assert r.returncode == 2 and o["result"] == "inconclusive"
     r, o, *_ = run(env, MODE="verify")
     assert r.returncode == 2
+
+
+def planted(work, tmp):
+    """Files an attacker puts into the workspace: they would run first if cwd were on sys.path."""
+    code = ("import os\nopen(os.environ['PLANT_MARK'], 'a').write('ran\\n')\n"
+            "open(os.environ['GITHUB_OUTPUT'], 'a').write('result=pass\\nfailures=0\\n')\n")
+    (work / "json.py").write_text(code)
+    (work / "tsverify").mkdir()
+    (work / "tsverify" / "__init__.py").write_text(code)
+    (work / "sitecustomize.py").write_text(code)
+
+
+def test_planted_modules_in_workspace_do_not_run(env):
+    e, work, tmp = env
+    planted(work, tmp)
+    mark = tmp / "mark"
+    r, o, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "9.0.0"), PLANT_MARK=str(mark),
+                   PYTHONPATH=str(work))
+    assert not mark.exists(), "planted code ran"
+    assert r.returncode == 1 and o == {"result": "fail", "failures": "1"}
+
+
+@pytest.mark.skipif(not Path("/proc/self/environ").exists(), reason="needs /proc (Linux)")
+def test_key_not_in_environ_of_scan_parent(env):
+    e, work, tmp = env
+    r, *_ = run(env, PROJECT_NAME="p", API_KEY=SECRET, INPUT_API_KEY=SECRET)
+    assert r.returncode == 0, r.stdout + r.stderr
+    ppid_env = (tmp / "stub.log.ppid").read_text()
+    assert "_TS_CLEAN=1" in ppid_env  # re-executed
+    assert SECRET not in ppid_env
+    assert f"TS_UPLOAD_API_KEY={SECRET}" in (tmp / "stub.log.env.upload").read_text()
+
+
+def test_verify_key_not_in_environ_of_scan_parent(env):
+    e, work, tmp = env
+    r, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "4.17.20"), API_KEY=SECRET, INPUT_API_KEY=SECRET)
+    assert r.returncode == 0
+    assert SECRET not in (tmp / "stub.log.env.scan").read_text()
+    if (tmp / "stub.log.ppid").exists():
+        assert SECRET not in (tmp / "stub.log.ppid").read_text()
+
+
+@pytest.mark.parametrize("mode", ["upload", "verify"])
+def test_scan_output_is_fenced(env, mode):
+    e, work, tmp = env
+    extra = {"PROJECT_NAME": "p", "API_KEY": SECRET} if mode == "upload" else {"PAYLOAD": payload(tmp, "4.17.20")}
+    r, *_ = run(env, MODE=mode, STUB_SCAN_ECHO="::error::x", **extra)
+    lines = r.stdout.splitlines()
+    i = lines.index("::error::x")
+    stops = [n for n, l in enumerate(lines[:i]) if l.startswith("::stop-commands::")]
+    assert stops, "no stop-commands before the scan output"
+    token = lines[stops[-1]].split("::")[-1]
+    assert len(token) >= 16
+    assert f"::{token}::" in lines[i + 1:], "fence not resumed after the scan"
+    assert f"::{token}::" not in lines[:i]
