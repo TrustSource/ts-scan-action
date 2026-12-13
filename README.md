@@ -106,9 +106,12 @@ The image has two pins in the `Dockerfile`:
 - **Base image** `trustsource/ts-scan@sha256:...`: the former `latest` image with all package managers (Maven, npm, Gradle, .NET, Mono, Syft), pinned by digest. Get a newer digest with `docker buildx imagetools inspect trustsource/ts-scan:<tag>` (or the Docker Hub tags API), replace the digest, rebuild. Dependabot (docker) proposes digest updates.
 - **ts-scan** `TS_SCAN_VERSION` and `TS_SCAN_REF`: ts-scan 2.0.0 is not yet on PyPI or Docker Hub (latest there: 1.10.0, which scans its own environment, not the workspace), so it is installed over the base from the exact commit. The build fails if `ts-scan --version` differs from `TS_SCAN_VERSION`. Set both args to the new release (tag or commit SHA) and rebuild. Once a release is on PyPI, use `pip install ts-scan[analyse]==<version>`. The pin stays a commit until ts-scan 2.0.0 is released.
 
-## Roadmap
+## Notes
 
-- `module` input (module id, so an upload always lands in the intended module): **not part of 2.0.0**, decision pending (jThOrg#58). ts-scan has no module option today.
+- There is no `module` input and none is planned: TrustSource assigns the module via the root component of the scan.
+- The container runs as root on purpose, because the workspace files are owned by the runner user and the scanners must read (and, for package managers, write) them.
+- Verify mode checks that the payload file lies inside the workspace; an empty scan, an empty or missing `changes` list, or an unreadable or oversized (more than 10 MB) payload or scan result is `inconclusive`, never a pass.
+- The API key is not part of the environment of the scan (which runs package managers on workspace code); it is handed only to `ts-scan upload`.
 
 ## Setup
 

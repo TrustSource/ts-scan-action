@@ -22,13 +22,21 @@ and is printed in the first line of every run log.
   The image is based on the former `latest` image, pinned by digest, so all package managers stay available
   (Maven, npm, Gradle, .NET, Mono); ts-scan 2.0.0 is installed on top.
 - The project name is logged masked.
+- There is no `module` input: TrustSource assigns the module via the root component of the scan.
 
 ### Known limitations
 - Upstream ts-scan 2.0.0: Python packages are resolved from the scanner's own environment, so verify on pypi
   is limited; `ts-scan upload` exits 0 when the transfer fails.
+- Follow-ups: hash-pinned/constrained installation of the ts-scan commit (`--require-hashes`, constraints
+  file) and a dependabot entry for pip are not part of 2.0.0.
 - Payload fields `allowRemoval` and the `ecosystem` spellings are assumptions pending ts-autofix #13.
 
 ### Security
 - The API key reaches ts-scan only through the environment (`TS_UPLOAD_API_KEY`), never as the
   `--api-key` command line argument, and is never printed.
 - Verify mode runs without any secret.
+- The key is kept out of the environment of the scan, which runs package managers on workspace code.
+- Verify output: untrusted values (package names, ids, versions) are sanitised and fenced with
+  `::stop-commands::`; payload and scan result are capped at 10 MB, versions and range clauses at 128
+  characters; the payload must lie inside the workspace.
+- An empty scan, empty `changes`, or any checker crash is `inconclusive`, never a pass.
