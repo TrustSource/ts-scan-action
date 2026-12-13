@@ -11,7 +11,19 @@ Version: see [`VERSION`](VERSION) and [`CHANGELOG.md`](CHANGELOG.md). The versio
 - Scans multiple dependency management systems (npm, Maven, Python, ...)
 - `upload` mode (default): scan and upload the result to TrustSource
 - `verify` mode: scan and check the result against a payload of fixes, no upload and no secret
-- Runs in a Docker container
+- Runs in a slim Docker container (about 0.75 GB; v1 was 3.19 GB)
+
+## Upgrading from v1 (breaking changes in v2)
+
+v2 is a major release. The image no longer contains Gradle, .NET, Mono, Scancode, SCANOSS or ts-deepscan, and ts-scan is installed without its optional extra `analyse`. Compared with v1 this means:
+
+- **Gradle, .NET (NuGet) and Mono projects are no longer scanned** (the tools are not in the image).
+- **The `analyse` features of ts-scan are gone**: license text analysis (Scancode / ts-deepscan), SCANOSS snippet matching and the deepscans they produce. `ts-scan scan` prints a hint ("Skipped license text analysis because ts-deepscan is not installed") and carries on.
+- Supported: npm, pip (PyPI) and Maven, plus Syft.
+
+If you need any of these, **stay on `@v1`**.
+
+Why the ts-scan version is a commit pin: ts-scan 2.0.0 is a major upgrade that is deliberately not yet released to Docker Hub `latest` or PyPI, so the pipelines of v1 users are not broken. The `Dockerfile` therefore installs the exact 2.0.0 commit. **Replace the pin by the release once ts-scan 2.0.0 is released.**
 
 ## Inputs
 
@@ -93,7 +105,8 @@ Assumptions pending ts-autofix #13 (payload contract): the `allowRemoval` field,
 - `ts-scan upload` 2.0.0 exits 0 when the transfer fails ("Transfer failed" is printed); the action cannot tell (upstream ts-scan issue, unchanged from v1).
 - Scanners run workspace code as root in the container. The API key is kept out of their environment (re-exec, fd 3); their output is fenced against workflow commands; the verify checker runs isolated (`python -I`). 
 - Full isolation of untrusted scan code needs a separate unprivileged scan container (see Security notes, docker.sock); a negative control for the `runner-isolation` CI job (showing it fails without the cleanup) is a follow-up.
-- The image is amd64 only (the base image is).
+- The image is multi-arch capable (amd64 and arm64; the base `python:3.12-slim` and Syft are pinned per architecture). GitHub-hosted runners build the amd64 image.
+- Gradle, .NET and Mono projects are not scanned (removed in v2, see "Upgrading from v1").
 
 ## Security notes
 
@@ -107,10 +120,11 @@ Assumptions pending ts-autofix #13 (payload contract): the `allowRemoval` field,
 
 ## Updating the pins
 
-The image has two pins in the `Dockerfile`:
+The image has these pins in the `Dockerfile`:
 
-- **Base image** `trustsource/ts-scan@sha256:...`: the former `latest` image with all package managers (Maven, npm, Gradle, .NET, Mono, Syft), pinned by digest. Get a newer digest with `docker buildx imagetools inspect trustsource/ts-scan:<tag>` (or the Docker Hub tags API), replace the digest, rebuild. Dependabot (docker) proposes digest updates.
-- **ts-scan** `TS_SCAN_VERSION` and `TS_SCAN_REF`: ts-scan 2.0.0 is not yet on PyPI or Docker Hub (latest there: 1.10.0, which scans its own environment, not the workspace), so it is installed over the base from the exact commit. The build fails if `ts-scan --version` differs from `TS_SCAN_VERSION`. Set both args to the new release (tag or commit SHA) and rebuild. Once a release is on PyPI, use `pip install ts-scan[analyse]==<version>`. The pin stays a commit until ts-scan 2.0.0 is released.
+- **Base image** `python:3.12-slim@sha256:...` (multi-arch index digest, amd64 and arm64). Get a newer digest with `docker buildx imagetools inspect python:3.12-slim`, replace the digest, rebuild. Dependabot (docker) proposes digest updates. Node/npm, Maven and a headless JRE come from the Debian packages of that base.
+- **Syft** `SYFT_VERSION` plus `SYFT_SHA256_AMD64` / `SYFT_SHA256_ARM64`: the build downloads the release tarball and verifies it against the checksums pinned in the `Dockerfile`. Take the new checksums from `syft_<version>_checksums.txt` of the release.
+- **ts-scan** `TS_SCAN_VERSION` and `TS_SCAN_REF`: ts-scan 2.0.0 is a major upgrade that is not yet released to Docker Hub `latest` or PyPI on purpose (v1 pipelines must not break), so it is installed from the exact commit, **without** `[analyse]`. The build fails if `ts-scan --version` differs from `TS_SCAN_VERSION`. Once 2.0.0 is released, replace the commit pin by `pip install ts-scan==<version>` (still without `[analyse]`).
 
 ## Notes
 
@@ -131,11 +145,11 @@ The image has two pins in the `Dockerfile`:
 python3 -m venv .venv && . .venv/bin/activate
 pip install -r requirements-dev.txt
 pytest -q && shellcheck entrypoint.sh
-# opt-in tests inside the image (/proc/1/environ): RUN_DOCKER_TESTS=1 pytest tests/test_docker.py
-docker build -t ts-scan-action . 
+# opt-in tests inside the image (build it first with the tag below; /proc/1/environ, slim-image content, real scans): RUN_DOCKER_TESTS=1 pytest tests/test_docker.py tests/test_slim_image.py
+docker build -t ts-scan-action-test .
 ```
 
-`tests/fixtures/scan-npm.json` and `scan-pypi.json` are real `ts-scan scan -o` output (ts-scan 2.0.0, paths replaced); `scan-maven-synthetic.json` is written by hand in the same structure.
+`tests/fixtures/scan-npm.json` and `scan-pypi.json` are real `ts-scan scan -o` output (ts-scan 2.0.0, paths replaced); `scan-maven-synthetic.json` is written by hand in the same structure. `tests/fixtures/projects/{npm,pypi,maven}` are the workspaces of the real-scan tests (`tests/test_slim_image.py`, the Maven one needs network access).
 
 ## License
 

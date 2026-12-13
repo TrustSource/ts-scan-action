@@ -6,6 +6,11 @@ and is printed in the first line of every run log.
 
 ## [2.0.0] - Unreleased
 
+### Removed (breaking compared with v1; stay on `@v1` if you need them)
+- Gradle, .NET and Mono are no longer in the image: Gradle, NuGet/.NET and Mono projects are not scanned.
+- The `analyse` features of ts-scan: Scancode (license text analysis), SCANOSS and ts-deepscan are not installed.
+  `ts-scan scan` skips the analysis with a hint and continues.
+
 ### Added
 - `mode: verify | upload` (default `upload`). Verify mode scans the workspace, uploads nothing and needs
   no API key; it checks the resolved components against the `payload` file (target, targetMax,
@@ -14,13 +19,17 @@ and is printed in the first line of every run log.
 - Inputs `tag` and `branch` (defaults: commit SHA and ref name), passed to `ts-scan scan --tag --branch`
   so an upload is tied to a commit.
 - First log line `Triggered action by: GitHub Actions, Starting at ver <VERSION>`; every step is announced.
+- Opt-in image tests (`tests/test_slim_image.py`): Scancode, SCANOSS and ts-deepscan are not installed; real scans of npm, pypi and Maven fixtures.
 - Unit tests (pytest), shellcheck and CI; dependabot for GitHub Actions and Docker.
 
 ### Changed
 - `project_name` and `api_key` are required only in upload mode (checked in the entrypoint).
-- ts-scan is pinned to 2.0.0 (exact commit, build arg `TS_SCAN_REF`) instead of `trustsource/ts-scan:latest`.
-  The image is based on the former `latest` image, pinned by digest, so all package managers stay available
-  (Maven, npm, Gradle, .NET, Mono); ts-scan 2.0.0 is installed on top.
+- Slim image: `python:3.12-slim` (digest-pinned, amd64 and arm64) instead of `trustsource/ts-scan:latest`
+  (3.19 GB, amd64 only); about 0.75 GB. Contains Node/npm, Maven with a headless JRE and Syft (pinned
+  version and checksum). Supported scans: npm, pip, Maven.
+- ts-scan is installed from the exact 2.0.0 commit (build arg `TS_SCAN_REF`), without the extra `[analyse]`.
+  Reason for the commit pin: ts-scan 2.0.0 is a major upgrade that is deliberately not released to Docker Hub
+  `latest` yet, so v1 users' pipelines are not broken. Replace the pin by the release once ts-scan 2.0.0 is released.
 - The project name is logged masked.
 - There is no `module` input: TrustSource assigns the module via the root component of the scan.
 

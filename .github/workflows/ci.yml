@@ -32,6 +32,21 @@ jobs:
           persist-credentials: false
       - run: shellcheck entrypoint.sh
 
+  # Slim-image proof: Scancode, SCANOSS and ts-deepscan are not installed; real scans of npm, pypi and Maven.
+  slim-image:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: '3.13'
+      - run: pip install -r requirements-dev.txt
+      - run: docker build -t ts-scan-action-test .
+      - run: docker images ts-scan-action-test --format 'image size {{.Size}}'
+      - run: RUN_DOCKER_TESTS=1 pytest -q tests/test_slim_image.py tests/test_docker.py
+
   # Real-runner proof: scan code that globs the runner's real file commands must not change the step
   # outputs, the environment or PATH of later steps.
   runner-isolation:

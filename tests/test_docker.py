@@ -1,6 +1,6 @@
 """Opt-in tests inside the built image (RUN_DOCKER_TESTS=1, image tag in DOCKER_IMAGE, default
 ts-scan-action-test): /proc/1/environ and /proc/$PPID/environ must not hold the key during the scan.
-Build first: docker build --platform linux/amd64 -t ts-scan-action-test ."""
+Build first: docker build -t ts-scan-action-test ."""
 import os
 import subprocess
 from pathlib import Path
@@ -37,7 +37,7 @@ def run(tmp_path, mode_env, payload=None):
     ws.mkdir(exist_ok=True)
     if payload:
         (ws / 'payload.json').write_text(payload)
-    cmd = ["docker", "run", "--rm", "--platform", "linux/amd64", "-v", f"{stub}:/usr/local/bin/ts-scan:ro",
+    cmd = ["docker", "run", "--rm", "-v", f"{stub}:/usr/local/bin/ts-scan:ro",
            "-v", f"{FX}:/fx:ro", "-v", f"{out}:/stubout", "-v", f"{ws}:/github/workspace",
            "-w", "/github/workspace"]
     for k, v in mode_env.items():
@@ -90,7 +90,7 @@ def test_real_file_commands_survive_the_glob_attack_pid1(tmp_path):
     ws.mkdir()
     (ws / "payload.json").write_text(
         '{"changes":[{"package":"lodash","ecosystem":"npm","target":"9.0.0","advisories":[]}]}')
-    cmd = ["docker", "run", "--rm", "--platform", "linux/amd64", "-v", f"{stub}:/usr/local/bin/ts-scan:ro",
+    cmd = ["docker", "run", "--rm", "-v", f"{stub}:/usr/local/bin/ts-scan:ro",
            "-v", f"{FX}:/fx:ro", "-v", f"{fc}:/github/file_commands", "-v", f"{ws}:/github/workspace",
            "-w", "/github/workspace", "-e", "MODE=verify", "-e", "PAYLOAD=payload.json",
            "-e", "GITHUB_WORKSPACE=/github/workspace"]
@@ -128,7 +128,7 @@ def test_orphans_are_gone_before_the_real_files_are_truncated(tmp_path):
     ws.mkdir()
     (ws / "payload.json").write_text(
         '{"changes":[{"package":"lodash","ecosystem":"npm","target":"9.0.0","advisories":[]}]}')
-    cmd = ["docker", "run", "--rm", "--platform", "linux/amd64", "-v", f"{stub}:/usr/local/bin/ts-scan:ro",
+    cmd = ["docker", "run", "--rm", "-v", f"{stub}:/usr/local/bin/ts-scan:ro",
            "-v", f"{FX}:/fx:ro", "-v", f"{fc}:/github/file_commands", "-v", f"{ws}:/github/workspace",
            "-w", "/github/workspace", "-e", "MODE=verify", "-e", "PAYLOAD=payload.json",
            "-e", "GITHUB_WORKSPACE=/github/workspace",

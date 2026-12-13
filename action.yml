@@ -1,5 +1,5 @@
 name: 'TrustSource TS-Scan Action'
-description: 'GitHub Action to scan repository content using TrustSource TS-Scan; upload the result or verify a fix'
+description: 'GitHub Action to scan repository content (npm, pip, Maven) using TrustSource TS-Scan; upload the result or verify a fix. v2 has no Gradle, .NET, Mono or analyse features: use @v1 for those.'
 author: 'TrustSource'
 
 inputs:
