@@ -60,3 +60,7 @@ coverage/
 .env.development.local
 .env.test.local
 .env.production.local
+# Python
+.venv/
+__pycache__/
+.pytest_cache/

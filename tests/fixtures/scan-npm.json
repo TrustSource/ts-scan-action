@@ -1,0 +1,61 @@
+[
+  {
+    "module": "fx",
+    "moduleId": "npm:fx",
+    "dependencies": [
+      {
+        "name": "fx",
+        "type": "npm",
+        "key": "npm:fx",
+        "namespace": "",
+        "repoUrl": "",
+        "homepageUrl": "",
+        "description": "",
+        "checksum": "",
+        "private": false,
+        "versions": [
+          "1.0.0"
+        ],
+        "dependencies": [
+          {
+            "name": "lodash",
+            "type": "npm",
+            "key": "npm:lodash",
+            "namespace": "",
+            "repoUrl": "",
+            "homepageUrl": "",
+            "description": "",
+            "checksum": "",
+            "private": false,
+            "versions": [
+              "4.17.20"
+            ],
+            "dependencies": [],
+            "licenses": [],
+            "meta": {
+              "purl": "pkg:npm/lodash@4.17.20"
+            },
+            "package_files": [
+              "/github/workspace/npm/node_modules/lodash"
+            ],
+            "license_file": null,
+            "crypto_algorithms": []
+          }
+        ],
+        "licenses": [],
+        "meta": {
+          "purl": "pkg:npm/fx@1.0.0"
+        },
+        "package_files": [
+          "/github/workspace/npm"
+        ],
+        "license_file": null,
+        "crypto_algorithms": []
+      }
+    ],
+    "source": "/github/workspace/npm",
+    "tag": "abc123",
+    "branch": "main",
+    "deepscans": {}
+  }
+]

@@ -1,0 +1,916 @@
+[
+  {
+    "module": "fxpy",
+    "moduleId": "pypi:fxpy",
+    "dependencies": [
+      {
+        "name": "fxpy",
+        "type": "pypi",
+        "key": "pypi:fxpy",
+        "namespace": "",
+        "repoUrl": "",
+        "homepageUrl": "",
+        "description": "",
+        "checksum": "",
+        "private": false,
+        "versions": [
+          "0.1.0"
+        ],
+        "dependencies": [
+          {
+            "name": "notinstalled-xyz",
+            "type": "pypi",
+            "key": "pypi:notinstalled-xyz",
+            "namespace": "",
+            "repoUrl": "",
+            "homepageUrl": "",
+            "description": "",
+            "checksum": "",
+            "private": false,
+            "versions": [],
+            "dependencies": [],
+            "licenses": [],
+            "meta": {
+              "purl": "pkg:pypi/notinstalled-xyz"
+            },
+            "package_files": [],
+            "license_file": null,
+            "crypto_algorithms": []
+          },
+          {
+            "name": "requests",
+            "type": "pypi",
+            "key": "pypi:requests",
+            "namespace": "",
+            "repoUrl": "https://github.com/psf/requests",
+            "homepageUrl": "",
+            "description": "Python HTTP for Humans.",
+            "checksum": "",
+            "private": false,
+            "versions": [
+              "2.32.5"
+            ],
+            "dependencies": [
+              {
+                "name": "idna",
+                "type": "pypi",
+                "key": "pypi:idna",
+                "namespace": "",
+                "repoUrl": "https://github.com/kjd/idna",
+                "homepageUrl": "",
+                "description": "Internationalized Domain Names in Applications (IDNA)",
+                "checksum": "",
+                "private": false,
+                "versions": [
+                  "3.22"
+                ],
+                "dependencies": [
+                  {
+                    "name": "ty",
+                    "type": "pypi",
+                    "key": "pypi:ty",
+                    "namespace": "",
+                    "repoUrl": "",
+                    "homepageUrl": "",
+                    "description": "",
+                    "checksum": "",
+                    "private": false,
+                    "versions": [],
+                    "dependencies": [],
+                    "licenses": [],
+                    "meta": {
+                      "purl": "pkg:pypi/ty"
+                    },
+                    "package_files": [],
+                    "license_file": null,
+                    "crypto_algorithms": []
+                  },
+                  {
+                    "name": "mypy",
+                    "type": "pypi",
+                    "key": "pypi:mypy",
+                    "namespace": "",
+                    "repoUrl": "",
+                    "homepageUrl": "",
+                    "description": "",
+                    "checksum": "",
+                    "private": false,
+                    "versions": [],
+                    "dependencies": [],
+                    "licenses": [],
+                    "meta": {
+                      "purl": "pkg:pypi/mypy"
+                    },
+                    "package_files": [],
+                    "license_file": null,
+                    "crypto_algorithms": []
+                  },
+                  {
+                    "name": "ruff",
+                    "type": "pypi",
+                    "key": "pypi:ruff",
+                    "namespace": "",
+                    "repoUrl": "",
+                    "homepageUrl": "",
+                    "description": "",
+                    "checksum": "",
+                    "private": false,
+                    "versions": [],
+                    "dependencies": [],
+                    "licenses": [],
+                    "meta": {
+                      "purl": "pkg:pypi/ruff"
+                    },
+                    "package_files": [],
+                    "license_file": null,
+                    "crypto_algorithms": []
+                  },
+                  {
+                    "name": "coverage",
+                    "type": "pypi",
+                    "key": "pypi:coverage",
+                    "namespace": "",
+                    "repoUrl": "",
+                    "homepageUrl": "",
+                    "description": "",
+                    "checksum": "",
+                    "private": false,
+                    "versions": [],
+                    "dependencies": [],
+                    "licenses": [],
+                    "meta": {
+                      "purl": "pkg:pypi/coverage"
+                    },
+                    "package_files": [],
+                    "license_file": null,
+                    "crypto_algorithms": []
+                  },
+                  {
+                    "name": "hypothesis",
+                    "type": "pypi",
+                    "key": "pypi:hypothesis",
+                    "namespace": "",
+                    "repoUrl": "",
+                    "homepageUrl": "",
+                    "description": "",
+                    "checksum": "",
+                    "private": false,
+                    "versions": [],
+                    "dependencies": [],
+                    "licenses": [],
+                    "meta": {
+                      "purl": "pkg:pypi/hypothesis"
+                    },
+                    "package_files": [],
+                    "license_file": null,
+                    "crypto_algorithms": []
+                  },
+                  {
+                    "name": "pytest",
+                    "type": "pypi",
+                    "key": "pypi:pytest",
+                    "namespace": "",
+                    "repoUrl": "https://github.com/pytest-dev/pytest",
+                    "homepageUrl": "https://docs.pytest.org/en/latest/",
+                    "description": "pytest: simple powerful testing with Python",
+                    "checksum": "",
+                    "private": false,
+                    "versions": [
+                      "9.2.0"
+                    ],
+                    "dependencies": [
+                      {
+                        "name": "colorama",
+                        "type": "pypi",
+                        "key": "pypi:colorama",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/colorama"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "pexpect",
+                        "type": "pypi",
+                        "key": "pypi:pexpect",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/pexpect"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "numpy",
+                        "type": "pypi",
+                        "key": "pypi:numpy",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/numpy"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "pytest-xdist",
+                        "type": "pypi",
+                        "key": "pypi:pytest-xdist",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/pytest-xdist"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "pluggy",
+                        "type": "pypi",
+                        "key": "pypi:pluggy",
+                        "namespace": "",
+                        "repoUrl": "https://github.com/pytest-dev/pluggy",
+                        "homepageUrl": "https://github.com/pytest-dev/pluggy",
+                        "description": "plugin and hook calling mechanisms for python",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [
+                          "1.7.0"
+                        ],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/pluggy@1.7.0"
+                        },
+                        "package_files": [
+                          "/github/workspace/.venv/lib/python3.12/site-packages/pluggy"
+                        ],
+                        "license_file": "/github/workspace/.venv/lib/python3.12/site-packages/pluggy-1.7.0.dist-info/licenses/LICENSE",
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "attrs",
+                        "type": "pypi",
+                        "key": "pypi:attrs",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/attrs"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "hypothesis",
+                        "type": "pypi",
+                        "key": "pypi:hypothesis",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/hypothesis"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "tomli",
+                        "type": "pypi",
+                        "key": "pypi:tomli",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/tomli"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "asynctest",
+                        "type": "pypi",
+                        "key": "pypi:asynctest",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/asynctest"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "coverage",
+                        "type": "pypi",
+                        "key": "pypi:coverage",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/coverage"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "exceptiongroup",
+                        "type": "pypi",
+                        "key": "pypi:exceptiongroup",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/exceptiongroup"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "PyYAML",
+                        "type": "pypi",
+                        "key": "pypi:pyyaml",
+                        "namespace": "",
+                        "repoUrl": "https://github.com/yaml/pyyaml",
+                        "homepageUrl": "",
+                        "description": "YAML parser and emitter for Python",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [
+                          "6.0.4"
+                        ],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/pyyaml@6.0.4"
+                        },
+                        "package_files": [
+                          "/github/workspace/.venv/lib/python3.12/site-packages/_yaml",
+                          "/github/workspace/.venv/lib/python3.12/site-packages/yaml"
+                        ],
+                        "license_file": "/github/workspace/.venv/lib/python3.12/site-packages/pyyaml-6.0.4.dist-info/licenses/LICENSE",
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "mock",
+                        "type": "pypi",
+                        "key": "pypi:mock",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/mock"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "Pygments",
+                        "type": "pypi",
+                        "key": "pypi:pygments",
+                        "namespace": "",
+                        "repoUrl": "https://github.com/pygments/pygments",
+                        "homepageUrl": "https://pygments.org",
+                        "description": "Pygments is a syntax highlighting package written in Python.",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [
+                          "2.21.0"
+                        ],
+                        "dependencies": [
+                          {
+                            "name": "colorama",
+                            "type": "pypi",
+                            "key": "pypi:colorama",
+                            "namespace": "",
+                            "repoUrl": "",
+                            "homepageUrl": "",
+                            "description": "",
+                            "checksum": "",
+                            "private": false,
+                            "versions": [],
+                            "dependencies": [],
+                            "licenses": [],
+                            "meta": {
+                              "purl": "pkg:pypi/colorama"
+                            },
+                            "package_files": [],
+                            "license_file": null,
+                            "crypto_algorithms": []
+                          }
+                        ],
+                        "licenses": [
+                          {
+                            "name": "BSD-2-Clause",
+                            "url": "",
+                            "kind": "declared"
+                          }
+                        ],
+                        "meta": {
+                          "purl": "pkg:pypi/pygments@2.21.0"
+                        },
+                        "package_files": [],
+                        "license_file": "/github/workspace/.venv/lib/python3.12/site-packages/pygments-2.21.0.dist-info/licenses/LICENSE",
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "requests",
+                        "type": "pypi",
+                        "key": "pypi:requests",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [
+                          "2.32.5"
+                        ],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/requests@2.32.5"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "xmlschema",
+                        "type": "pypi",
+                        "key": "pypi:xmlschema",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/xmlschema"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "setuptools",
+                        "type": "pypi",
+                        "key": "pypi:setuptools",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/setuptools"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "argcomplete",
+                        "type": "pypi",
+                        "key": "pypi:argcomplete",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "",
+                        "description": "",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [],
+                        "dependencies": [],
+                        "licenses": [],
+                        "meta": {
+                          "purl": "pkg:pypi/argcomplete"
+                        },
+                        "package_files": [],
+                        "license_file": null,
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "iniconfig",
+                        "type": "pypi",
+                        "key": "pypi:iniconfig",
+                        "namespace": "",
+                        "repoUrl": "",
+                        "homepageUrl": "https://github.com/pytest-dev/iniconfig",
+                        "description": "brain-dead simple config-ini parsing",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [
+                          "2.3.1"
+                        ],
+                        "dependencies": [],
+                        "licenses": [
+                          {
+                            "name": "MIT",
+                            "url": "",
+                            "kind": "declared"
+                          }
+                        ],
+                        "meta": {
+                          "purl": "pkg:pypi/iniconfig@2.3.1"
+                        },
+                        "package_files": [
+                          "/github/workspace/.venv/lib/python3.12/site-packages/iniconfig"
+                        ],
+                        "license_file": "/github/workspace/.venv/lib/python3.12/site-packages/iniconfig-2.3.1.dist-info/licenses/LICENSE",
+                        "crypto_algorithms": []
+                      },
+                      {
+                        "name": "packaging",
+                        "type": "pypi",
+                        "key": "pypi:packaging",
+                        "namespace": "",
+                        "repoUrl": "https://github.com/pypa/packaging",
+                        "homepageUrl": "",
+                        "description": "Core utilities for Python packages",
+                        "checksum": "",
+                        "private": false,
+                        "versions": [
+                          "26.4"
+                        ],
+                        "dependencies": [],
+                        "licenses": [
+                          {
+                            "name": "Apache-2.0 OR BSD-2-Clause",
+                            "url": "",
+                            "kind": "declared"
+                          }
+                        ],
+                        "meta": {
+                          "purl": "pkg:pypi/packaging@26.4"
+                        },
+                        "package_files": [],
+                        "license_file": "/github/workspace/.venv/lib/python3.12/site-packages/packaging-26.4.dist-info/licenses/LICENSE",
+                        "crypto_algorithms": []
+                      }
+                    ],
+                    "licenses": [
+                      {
+                        "name": "MIT",
+                        "url": "",
+                        "kind": "declared"
+                      }
+                    ],
+                    "meta": {
+                      "purl": "pkg:pypi/pytest@9.2.0"
+                    },
+                    "package_files": [
+                      "/github/workspace/.venv/lib/python3.12/site-packages/_pytest",
+                      "/github/workspace/.venv/lib/python3.12/site-packages/pytest"
+                    ],
+                    "license_file": "/github/workspace/.venv/lib/python3.12/site-packages/pytest-9.2.0.dist-info/licenses/LICENSE",
+                    "crypto_algorithms": []
+                  }
+                ],
+                "licenses": [
+                  {
+                    "name": "BSD-3-Clause",
+                    "url": "",
+                    "kind": "declared"
+                  }
+                ],
+                "meta": {
+                  "purl": "pkg:pypi/idna@3.22"
+                },
+                "package_files": [],
+                "license_file": "/github/workspace/.venv/lib/python3.12/site-packages/idna-3.22.dist-info/licenses/LICENSE.md",
+                "crypto_algorithms": []
+              },
+              {
+                "name": "chardet",
+                "type": "pypi",
+                "key": "pypi:chardet",
+                "namespace": "",
+                "repoUrl": "",
+                "homepageUrl": "",
+                "description": "",
+                "checksum": "",
+                "private": false,
+                "versions": [],
+                "dependencies": [],
+                "licenses": [],
+                "meta": {
+                  "purl": "pkg:pypi/chardet"
+                },
+                "package_files": [],
+                "license_file": null,
+                "crypto_algorithms": []
+              },
+              {
+                "name": "certifi",
+                "type": "pypi",
+                "key": "pypi:certifi",
+                "namespace": "",
+                "repoUrl": "https://github.com/certifi/python-certifi",
+                "homepageUrl": "",
+                "description": "Python package for providing Mozilla's CA Bundle.",
+                "checksum": "",
+                "private": false,
+                "versions": [
+                  "2026.11.20"
+                ],
+                "dependencies": [],
+                "licenses": [],
+                "meta": {
+                  "purl": "pkg:pypi/certifi@2026.11.20"
+                },
+                "package_files": [
+                  "/github/workspace/.venv/lib/python3.12/site-packages/certifi"
+                ],
+                "license_file": "/github/workspace/.venv/lib/python3.12/site-packages/certifi-2026.11.20.dist-info/licenses/LICENSE",
+                "crypto_algorithms": []
+              },
+              {
+                "name": "urllib3",
+                "type": "pypi",
+                "key": "pypi:urllib3",
+                "namespace": "",
+                "repoUrl": "",
+                "homepageUrl": "",
+                "description": "HTTP library with thread-safe connection pooling, file post, and more.",
+                "checksum": "",
+                "private": false,
+                "versions": [
+                  "2.8.0"
+                ],
+                "dependencies": [
+                  {
+                    "name": "brotlicffi",
+                    "type": "pypi",
+                    "key": "pypi:brotlicffi",
+                    "namespace": "",
+                    "repoUrl": "",
+                    "homepageUrl": "",
+                    "description": "",
+                    "checksum": "",
+                    "private": false,
+                    "versions": [],
+                    "dependencies": [],
+                    "licenses": [],
+                    "meta": {
+                      "purl": "pkg:pypi/brotlicffi"
+                    },
+                    "package_files": [],
+                    "license_file": null,
+                    "crypto_algorithms": []
+                  },
+                  {
+                    "name": "brotli",
+                    "type": "pypi",
+                    "key": "pypi:brotli",
+                    "namespace": "",
+                    "repoUrl": "",
+                    "homepageUrl": "",
+                    "description": "",
+                    "checksum": "",
+                    "private": false,
+                    "versions": [],
+                    "dependencies": [],
+                    "licenses": [],
+                    "meta": {
+                      "purl": "pkg:pypi/brotli"
+                    },
+                    "package_files": [],
+                    "license_file": null,
+                    "crypto_algorithms": []
+                  },
+                  {
+                    "name": "backports-zstd",
+                    "type": "pypi",
+                    "key": "pypi:backports-zstd",
+                    "namespace": "",
+                    "repoUrl": "",
+                    "homepageUrl": "",
+                    "description": "",
+                    "checksum": "",
+                    "private": false,
+                    "versions": [],
+                    "dependencies": [],
+                    "licenses": [],
+                    "meta": {
+                      "purl": "pkg:pypi/backports-zstd"
+                    },
+                    "package_files": [],
+                    "license_file": null,
+                    "crypto_algorithms": []
+                  },
+                  {
+                    "name": "pysocks",
+                    "type": "pypi",
+                    "key": "pypi:pysocks",
+                    "namespace": "",
+                    "repoUrl": "",
+                    "homepageUrl": "",
+                    "description": "",
+                    "checksum": "",
+                    "private": false,
+                    "versions": [],
+                    "dependencies": [],
+                    "licenses": [],
+                    "meta": {
+                      "purl": "pkg:pypi/pysocks"
+                    },
+                    "package_files": [],
+                    "license_file": null,
+                    "crypto_algorithms": []
+                  },
+                  {
+                    "name": "h2",
+                    "type": "pypi",
+                    "key": "pypi:h2",
+                    "namespace": "",
+                    "repoUrl": "",
+                    "homepageUrl": "",
+                    "description": "",
+                    "checksum": "",
+                    "private": false,
+                    "versions": [],
+                    "dependencies": [],
+                    "licenses": [],
+                    "meta": {
+                      "purl": "pkg:pypi/h2"
+                    },
+                    "package_files": [],
+                    "license_file": null,
+                    "crypto_algorithms": []
+                  }
+                ],
+                "licenses": [
+                  {
+                    "name": "MIT",
+                    "url": "",
+                    "kind": "declared"
+                  }
+                ],
+                "meta": {
+                  "purl": "pkg:pypi/urllib3@2.8.0"
+                },
+                "package_files": [],
+                "license_file": "/github/workspace/.venv/lib/python3.12/site-packages/urllib3-2.8.0.dist-info/licenses/LICENSE.txt",
+                "crypto_algorithms": []
+              },
+              {
+                "name": "charset-normalizer",
+                "type": "pypi",
+                "key": "pypi:charset-normalizer",
+                "namespace": "",
+                "repoUrl": "",
+                "homepageUrl": "",
+                "description": "The Real First Universal Charset Detector. Open, modern and actively maintained alternative to Chardet.",
+                "checksum": "",
+                "private": false,
+                "versions": [
+                  "3.5.3"
+                ],
+                "dependencies": [],
+                "licenses": [],
+                "meta": {
+                  "purl": "pkg:pypi/charset-normalizer@3.5.3"
+                },
+                "package_files": [
+                  "/github/workspace/.venv/lib/python3.12/site-packages/charset_normalizer"
+                ],
+                "license_file": "/github/workspace/.venv/lib/python3.12/site-packages/charset_normalizer-3.5.3.dist-info/licenses/LICENSE",
+                "crypto_algorithms": []
+              },
+              {
+                "name": "pysocks",
+                "type": "pypi",
+                "key": "pypi:pysocks",
+                "namespace": "",
+                "repoUrl": "",
+                "homepageUrl": "",
+                "description": "",
+                "checksum": "",
+                "private": false,
+                "versions": [],
+                "dependencies": [],
+                "licenses": [],
+                "meta": {
+                  "purl": "pkg:pypi/pysocks"
+                },
+                "package_files": [],
+                "license_file": null,
+                "crypto_algorithms": []
+              }
+            ],
+            "licenses": [],
+            "meta": {
+              "purl": "pkg:pypi/requests@2.32.5"
+            },
+            "package_files": [
+              "/github/workspace/.venv/lib/python3.12/site-packages/requests"
+            ],
+            "license_file": "/github/workspace/.venv/lib/python3.12/site-packages/requests-2.32.5.dist-info/licenses/LICENSE",
+            "crypto_algorithms": []
+          }
+        ],
+        "licenses": [],
+        "meta": {
+          "purl": "pkg:pypi/fxpy@0.1.0"
+        },
+        "package_files": [
+          "/github/workspace/pypi"
+        ],
+        "license_file": null,
+        "crypto_algorithms": []
+      }
+    ],
+    "source": "/github/workspace/pypi",
+    "deepscans": {}
+  }
+]
