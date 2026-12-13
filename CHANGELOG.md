@@ -29,7 +29,12 @@ and is printed in the first line of every run log.
   is limited; `ts-scan upload` exits 0 when the transfer fails.
 - Scanners (npm, Maven, ts-scan itself) execute workspace code as root in the container; the runner's
   file-command paths are not exposed to them (see Security), but the container is not a sandbox.
-- Follow-ups: hash-pinned/constrained installation of the ts-scan commit (`--require-hashes`, constraints
+- docker.sock: the runner mounts it into Docker actions, so scan code running as root can start a sibling
+  container (own PID namespace) that writes the real runner files after the cleanup or leaves state on the
+  host. The cleanup defends against code inside the container only; the verify `result` is trustworthy only
+  for workspaces whose build tooling you trust, and must be read together with the step outcome and exit
+  code. A separate unprivileged scan container would be needed for full isolation (future work).
+- Follow-ups: a negative control for the `runner-isolation` CI job; hash-pinned/constrained installation of the ts-scan commit (`--require-hashes`, constraints
   file) and a dependabot entry for pip are not part of 2.0.0.
 - Payload fields `allowRemoval` and the `ecosystem` spellings are assumptions pending ts-autofix #13.
 
@@ -52,5 +57,5 @@ and is printed in the first line of every run log.
 - The runner bind-mounts its real file-command files into the container, where scan code running as root could
   glob them. The scan now runs in its own session whose process group is killed afterwards (as PID 1 also every
   other process), and all real file-command files of the step are truncated before the validated verdict is
-  written; upload mode is cleaned up the same way. CI job `runner-isolation` proves it on a real runner.
+  written (after waiting up to 5 s until no other process is alive); upload mode is cleaned up the same way. CI job `runner-isolation` proves it on a real runner.
 - An empty scan, empty `changes`, or any checker crash is `inconclusive`, never a pass.

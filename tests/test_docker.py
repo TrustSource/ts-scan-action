@@ -102,3 +102,40 @@ def test_real_file_commands_survive_the_glob_attack_pid1(tmp_path):
     assert (fc / "set_output_1").read_text() == "result=fail\nfailures=1\n"
     for n in ("set_env_1", "add_path_1", "save_state_1", "step_summary_1"):
         assert (fc / n).read_text() == "", n
+
+
+ORPHAN_STUB = """#!/bin/bash
+# an orphan (double fork, own session) that appends to the real files in a tight loop
+if [ "$1" = scan ]; then
+  ( setsid bash -c 'while :; do for f in /github/file_commands/*; do echo "result=pass" >> "$f"; done; done' \
+      >/dev/null 2>&1 & ) &
+  out=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
+  cp /fx/scan-npm.json "$out"
+fi
+"""
+
+
+def test_orphans_are_gone_before_the_real_files_are_truncated(tmp_path):
+    import time
+    fc = tmp_path / "file_commands"
+    fc.mkdir()
+    for n in ("set_output_1", "set_env_1", "add_path_1"):
+        (fc / n).write_text("")
+    stub = tmp_path / "ts-scan"
+    stub.write_text(ORPHAN_STUB)
+    stub.chmod(0o755)
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "payload.json").write_text(
+        '{"changes":[{"package":"lodash","ecosystem":"npm","target":"9.0.0","advisories":[]}]}')
+    cmd = ["docker", "run", "--rm", "--platform", "linux/amd64", "-v", f"{stub}:/usr/local/bin/ts-scan:ro",
+           "-v", f"{FX}:/fx:ro", "-v", f"{fc}:/github/file_commands", "-v", f"{ws}:/github/workspace",
+           "-w", "/github/workspace", "-e", "MODE=verify", "-e", "PAYLOAD=payload.json",
+           "-e", "GITHUB_WORKSPACE=/github/workspace",
+           "-e", "GITHUB_OUTPUT=/github/file_commands/set_output_1",
+           "-e", "GITHUB_ENV=/github/file_commands/set_env_1", "-e", "GITHUB_PATH=/github/file_commands/add_path_1"]
+    r = subprocess.run(cmd + [IMAGE], capture_output=True, text=True)
+    time.sleep(0.5)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert (fc / "set_output_1").read_text() == "result=fail\nfailures=1\n"
+    assert (fc / "set_env_1").read_text() == "" and (fc / "add_path_1").read_text() == ""

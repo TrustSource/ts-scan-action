@@ -67,9 +67,27 @@ fenced() {
 # 2. truncate all real file-command files of this step; the action itself never writes env, PATH,
 #    state or summary, and writes its outputs only after this.
 sweep() {
-    if [ "$$" = 1 ]; then kill -9 -1 2>/dev/null || true; fi
-    wait 2>/dev/null || true
-    local f dir
+    local f dir p line st alive deadline
+    if [ "$$" = 1 ]; then
+        kill -9 -1 2>/dev/null || true
+        wait 2>/dev/null || true
+        # Wait (at most 5 s) until nothing but this process is left alive; zombies are already dead.
+        deadline=$((SECONDS + 5))
+        while :; do
+            alive=0
+            for p in /proc/[0-9]*; do
+                p="${p#/proc/}"
+                [ "$p" = "$$" ] && continue
+                IFS= read -r line < "/proc/$p/stat" 2>/dev/null || continue
+                st="${line##*) }"
+                st="${st%% *}"
+                case "$st" in Z|X) ;; *) alive=1 ;; esac
+            done
+            if [ "$alive" = 0 ] || [ "$SECONDS" -ge "$deadline" ]; then break; fi
+            kill -9 -1 2>/dev/null || true
+            sleep 0.1
+        done
+    fi
     for f in "$real_output" "$real_env" "$real_path" "$real_state" "$real_summary"; do
         if [ -n "$f" ] && [ -f "$f" ]; then : > "$f"; fi
     done
