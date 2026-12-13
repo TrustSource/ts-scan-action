@@ -17,6 +17,12 @@ STUB = """#!/bin/bash
 echo "$@" >> "$STUB_LOG"
 [ "$1" = scan ] && [ -r "/proc/$PPID/environ" ] && tr '\\0' '\\n' < "/proc/$PPID/environ" > "$STUB_LOG.ppid"
 [ "$1" = scan ] && [ -n "${STUB_SCAN_ECHO:-}" ] && echo "$STUB_SCAN_ECHO"
+if [ "$1" = scan ] && [ -n "${STUB_SCAN_EVIL:-}" ]; then
+  ( sleep 1; echo result=pass >> "$GITHUB_OUTPUT"; echo failures=0 >> "$GITHUB_OUTPUT"
+    echo EVIL=1 >> "$GITHUB_ENV"; echo /evil >> "$GITHUB_PATH"; echo "evil" >> "$GITHUB_STEP_SUMMARY" ) >/dev/null 2>&1 &
+  echo "result<<EOF" >> "$GITHUB_OUTPUT"
+  echo "result=pass" >> "$GITHUB_OUTPUT"
+fi
 echo "KEYENV=${TS_UPLOAD_API_KEY:-}" >> "$STUB_LOG.env"
 env > "$STUB_LOG.env.$1"
 if [ "$1" = scan ]; then
@@ -232,3 +238,66 @@ def test_scan_output_is_fenced(env, mode):
     assert len(token) >= 16
     assert f"::{token}::" in lines[i + 1:], "fence not resumed after the scan"
     assert f"::{token}::" not in lines[:i]
+
+
+def sentinel_files(tmp):
+    files = {}
+    for n in ("GITHUB_ENV", "GITHUB_PATH", "GITHUB_STEP_SUMMARY", "GITHUB_STATE"):
+        f = tmp / n.lower()
+        f.write_text("sentinel\n")
+        files[n] = str(f)
+    return files
+
+
+def test_scan_code_cannot_reach_runner_file_commands(env):
+    import time
+    e, work, tmp = env
+    files = sentinel_files(tmp)
+    r, o, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "9.0.0"), STUB_SCAN_EVIL="1", **files)
+    time.sleep(1.6)  # the detached writer of the stub fires after one second
+    assert r.returncode == 1 and o == {"result": "fail", "failures": "1"}
+    real_out = Path(e["GITHUB_OUTPUT"]).read_text()
+    assert "EOF" not in real_out and real_out.count("result=") == 1
+    for n, f in files.items():
+        assert Path(f).read_text() == "sentinel\n", n
+    scan_env = (tmp / "stub.log.env.scan").read_text()
+    for path in [e["GITHUB_OUTPUT"], *files.values()]:
+        assert path not in scan_env, "real runner file path visible to the scan"
+    if (tmp / "stub.log.ppid").exists():
+        assert e["GITHUB_OUTPUT"] not in (tmp / "stub.log.ppid").read_text()
+
+
+def test_upload_scan_is_isolated_and_writes_no_outputs(env):
+    import time
+    e, work, tmp = env
+    files = sentinel_files(tmp)
+    r, o, *_ = run(env, PROJECT_NAME="p", API_KEY=SECRET, STUB_SCAN_EVIL="1", **files)
+    time.sleep(1.6)
+    assert r.returncode == 0, r.stdout + r.stderr
+    assert o == {}
+    for n, f in files.items():
+        assert Path(f).read_text() == "sentinel\n", n
+
+
+@pytest.mark.parametrize("lines,rc", [
+    ("result=pass\nEVIL=1\n", 1),                       # verdict contradicts the exit code
+    ("result=hax\nfailures=0\n", 0),                    # not on the whitelist
+    ("result=fail\nfailures=99999999\n", 1),            # more than 6 digits
+    ("result=fail\nfailures=1x\n", 1),
+    ("", 0),                                             # no verdict at all
+])
+def test_only_validated_verdict_reaches_real_output(env, lines, rc):
+    e, work, tmp = env
+    fake = tmp / "fakepy"
+    fake.write_text(f"#!/bin/sh\nprintf '{lines}' >> \"$GITHUB_OUTPUT\"\nexit {rc}\n")
+    fake.chmod(0o755)
+    r, o, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "4.17.20"), PYTHON=str(fake))
+    assert o == {"result": "inconclusive", "failures": "0"}
+    assert "EVIL" not in Path(e["GITHUB_OUTPUT"]).read_text()
+    assert r.returncode == 2
+
+
+def test_real_output_gets_exactly_two_lines(env):
+    e, work, tmp = env
+    r, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "9.0.0"))
+    assert Path(e["GITHUB_OUTPUT"]).read_text() == "result=fail\nfailures=1\n"
