@@ -14,12 +14,16 @@ if [ -z "${_TS_CLEAN:-}" ]; then
     exec env -u API_KEY -u INPUT_API_KEY -u TS_UPLOAD_API_KEY \
         -u GITHUB_OUTPUT -u GITHUB_ENV -u GITHUB_PATH -u GITHUB_STATE -u GITHUB_STEP_SUMMARY \
         _TS_CLEAN=1 "$BASH" "$0" "$@" \
-        3<<<"${API_KEY:-${INPUT_API_KEY:-}}"$'\n'"${GITHUB_OUTPUT:-}"
+        3<<<"${API_KEY:-${INPUT_API_KEY:-}}"$'\n'"${GITHUB_OUTPUT:-}"$'\n'"${GITHUB_ENV:-}"$'\n'"${GITHUB_PATH:-}"$'\n'"${GITHUB_STATE:-}"$'\n'"${GITHUB_STEP_SUMMARY:-}"
 fi
-upload_key=""
-real_output=""   # unexported: never in the environment of the scan
+# The real paths stay in unexported variables: never in the environment of the scan.
+upload_key="" real_output="" real_env="" real_path="" real_state="" real_summary=""
 read -r upload_key <&3 || true
 read -r real_output <&3 || true
+read -r real_env <&3 || true
+read -r real_path <&3 || true
+read -r real_state <&3 || true
+read -r real_summary <&3 || true
 exec 3<&-
 
 # Scan code (npm, mvn, ts-scan itself) runs with private stand-ins for the runner's file commands, so
@@ -43,20 +47,55 @@ mask() { # first five characters, then ***
 
 # Run a command whose output is not trusted (scanners run workspace code): between the stop-commands
 # line and its random resume token the runner does not interpret ::error::, ::add-mask:: and friends.
+# The command runs in its own session; afterwards its whole process group is killed, so nothing it
+# started keeps running.
 fenced() {
-    local token rc=0
+    local token rc=0 pid
     token="$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')"
     echo "::stop-commands::$token"
-    "$@" || rc=$?
+    if command -v setsid >/dev/null 2>&1; then setsid "$@" & else "$@" & fi
+    pid=$!
+    wait "$pid" || rc=$?
+    kill -9 -- "-$pid" 2>/dev/null || true
     echo "::$token::"
     return "$rc"
 }
+
+# The runner bind-mounts its real file-command files (/github/file_commands) into the container, where
+# scan code running as root can find them by globbing. Cleaning up afterwards is the defence:
+# 1. kill everything the untrusted phase started (as PID 1 of the container: every other process),
+# 2. truncate all real file-command files of this step; the action itself never writes env, PATH,
+#    state or summary, and writes its outputs only after this.
+sweep() {
+    if [ "$$" = 1 ]; then kill -9 -1 2>/dev/null || true; fi
+    wait 2>/dev/null || true
+    local f dir
+    for f in "$real_output" "$real_env" "$real_path" "$real_state" "$real_summary"; do
+        if [ -n "$f" ] && [ -f "$f" ]; then : > "$f"; fi
+    done
+    if [ -n "$real_output" ]; then
+        dir="$(dirname "$real_output")"
+        if [ "$(basename "$dir")" = file_commands ]; then
+            for f in "$dir"/*; do
+                if [ -f "$f" ]; then : > "$f"; fi
+            done
+        fi
+    fi
+}
+
+finished=""
+cleanup_on_exit() { # aborted runs (set -e) must not leave scan writes behind either
+    if [ -z "$finished" ]; then sweep; fi
+}
+trap cleanup_on_exit EXIT
 
 # Last action of verify mode: exactly two validated lines to the real $GITHUB_OUTPUT, then exit.
 finish() { # exit-code result failures
     local code="$1" result="$2" failures="$3"
     case "$result" in pass|fail|inconclusive) ;; *) result=inconclusive; failures=0; code=2 ;; esac
     [[ "$failures" =~ ^[0-9]{1,6}$ ]] || { failures=0; result=inconclusive; code=2; }
+    sweep
+    finished=1
     if [ -n "$real_output" ]; then
         printf 'result=%s\nfailures=%s\n' "$result" "$failures" >> "$real_output"
     fi
@@ -98,6 +137,8 @@ upload)
         exit 1
     fi
     unset upload_key
+    sweep
+    finished=1
     echo "...end (upload completed)"
     ;;
 

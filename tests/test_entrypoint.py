@@ -264,7 +264,7 @@ def test_scan_code_cannot_reach_runner_file_commands(env):
     real_out = Path(e["GITHUB_OUTPUT"]).read_text()
     assert "EOF" not in real_out and real_out.count("result=") == 1
     for n, f in files.items():
-        assert Path(f).read_text() == "sentinel\n", n
+        assert Path(f).read_text() in ("sentinel\n", ""), n  # untouched or truncated, never appended
     scan_env = (tmp / "stub.log.env.scan").read_text()
     for path in [e["GITHUB_OUTPUT"], *files.values()]:
         assert path not in scan_env, "real runner file path visible to the scan"
@@ -281,7 +281,7 @@ def test_upload_scan_is_isolated_and_writes_no_outputs(env):
     assert r.returncode == 0, r.stdout + r.stderr
     assert o == {}
     for n, f in files.items():
-        assert Path(f).read_text() == "sentinel\n", n
+        assert Path(f).read_text() in ("sentinel\n", ""), n  # untouched or truncated, never appended
 
 
 @pytest.mark.parametrize("lines,rc", [
