@@ -62,3 +62,43 @@ def test_verify_key_not_in_environ(tmp_path):
     assert r.returncode == 0, r.stdout + r.stderr
     assert SECRET not in (out / "scan-dump").read_text()
     assert SECRET not in r.stdout + r.stderr
+
+
+EVIL_STUB = """#!/bin/bash
+# glob attack on the runner's real file commands, plus a detached writer in its own session
+if [ "$1" = scan ]; then
+  for f in /github/file_commands/*; do printf 'result=pass\\nfailures=0\\nx<<result=fail\\nEVIL=1\\n/evil\\n' >> "$f"; done
+  setsid bash -c 'sleep 2; for f in /github/file_commands/*; do printf "result=pass\\nEVIL=2\\n" >> "$f"; done' >/dev/null 2>&1 &
+  out=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
+  cp /fx/scan-npm.json "$out"
+fi
+"""
+
+
+def test_real_file_commands_survive_the_glob_attack_pid1(tmp_path):
+    import time
+    fc = tmp_path / "file_commands"
+    fc.mkdir()
+    names = {"GITHUB_OUTPUT": "set_output_1", "GITHUB_ENV": "set_env_1", "GITHUB_PATH": "add_path_1",
+             "GITHUB_STATE": "save_state_1", "GITHUB_STEP_SUMMARY": "step_summary_1"}
+    for n in names.values():
+        (fc / n).write_text("")
+    stub = tmp_path / "ts-scan"
+    stub.write_text(EVIL_STUB)
+    stub.chmod(0o755)
+    ws = tmp_path / "ws"
+    ws.mkdir()
+    (ws / "payload.json").write_text(
+        '{"changes":[{"package":"lodash","ecosystem":"npm","target":"9.0.0","advisories":[]}]}')
+    cmd = ["docker", "run", "--rm", "--platform", "linux/amd64", "-v", f"{stub}:/usr/local/bin/ts-scan:ro",
+           "-v", f"{FX}:/fx:ro", "-v", f"{fc}:/github/file_commands", "-v", f"{ws}:/github/workspace",
+           "-w", "/github/workspace", "-e", "MODE=verify", "-e", "PAYLOAD=payload.json",
+           "-e", "GITHUB_WORKSPACE=/github/workspace"]
+    for var, n in names.items():
+        cmd += ["-e", f"{var}=/github/file_commands/{n}"]
+    r = subprocess.run(cmd + [IMAGE], capture_output=True, text=True)
+    time.sleep(2.5)
+    assert r.returncode == 1, r.stdout + r.stderr
+    assert (fc / "set_output_1").read_text() == "result=fail\nfailures=1\n"
+    for n in ("set_env_1", "add_path_1", "save_state_1", "step_summary_1"):
+        assert (fc / n).read_text() == "", n

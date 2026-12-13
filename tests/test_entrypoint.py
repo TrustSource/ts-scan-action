@@ -17,6 +17,11 @@ STUB = """#!/bin/bash
 echo "$@" >> "$STUB_LOG"
 [ "$1" = scan ] && [ -r "/proc/$PPID/environ" ] && tr '\\0' '\\n' < "/proc/$PPID/environ" > "$STUB_LOG.ppid"
 [ "$1" = scan ] && [ -n "${STUB_SCAN_ECHO:-}" ] && echo "$STUB_SCAN_ECHO"
+if [ "$1" = scan ] && [ -n "${STUB_FC_DIR:-}" ]; then
+  # the glob attack on the runner's real file commands (bind-mounted next to the private stand-ins)
+  for f in "$STUB_FC_DIR"/*; do printf 'result=pass\nfailures=0\nx<<result=fail\nEVIL=1\n/evil\n' >> "$f"; done
+  ( sleep "${STUB_FC_DELAY:-1.5}"; for f in "$STUB_FC_DIR"/*; do printf 'result=pass\nfailures=0\n' >> "$f"; done ) >/dev/null 2>&1 &
+fi
 if [ "$1" = scan ] && [ -n "${STUB_SCAN_EVIL:-}" ]; then
   ( sleep 1; echo result=pass >> "$GITHUB_OUTPUT"; echo failures=0 >> "$GITHUB_OUTPUT"
     echo EVIL=1 >> "$GITHUB_ENV"; echo /evil >> "$GITHUB_PATH"; echo "evil" >> "$GITHUB_STEP_SUMMARY" ) >/dev/null 2>&1 &
@@ -301,3 +306,50 @@ def test_real_output_gets_exactly_two_lines(env):
     e, work, tmp = env
     r, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "9.0.0"))
     assert Path(e["GITHUB_OUTPUT"]).read_text() == "result=fail\nfailures=1\n"
+
+
+FC_NAMES = {"GITHUB_OUTPUT": "set_output_1", "GITHUB_ENV": "set_env_1", "GITHUB_PATH": "add_path_1",
+            "GITHUB_STATE": "save_state_1", "GITHUB_STEP_SUMMARY": "step_summary_1"}
+
+
+def file_commands(tmp):
+    d = tmp / "file_commands"
+    d.mkdir()
+    env = {}
+    for var, name in FC_NAMES.items():
+        (d / name).write_text("")
+        env[var] = str(d / name)
+    (d / "set_env_other").write_text("leftover of this step\n")
+    return d, env
+
+
+@pytest.mark.skipif(shutil.which("setsid") is None, reason="needs setsid (util-linux)")
+@pytest.mark.parametrize("mode", ["verify", "upload"])
+def test_globbing_the_real_file_commands_is_neutralised(env, mode):
+    import time
+    e, work, tmp = env
+    d, fc = file_commands(tmp)
+    e["GITHUB_OUTPUT"] = fc["GITHUB_OUTPUT"]
+    extra = {"PAYLOAD": payload(tmp, "9.0.0")} if mode == "verify" else {"PROJECT_NAME": "p", "API_KEY": SECRET}
+    r, *_ = run(env, MODE=mode, STUB_FC_DIR=str(d), STUB_FC_DELAY="1.2",
+                **{k: v for k, v in fc.items() if k != "GITHUB_OUTPUT"}, **extra)
+    time.sleep(1.8)  # the detached writer fires after 1.2 s unless it was killed
+    out = Path(fc["GITHUB_OUTPUT"]).read_text()
+    if mode == "verify":
+        assert r.returncode == 1, r.stdout + r.stderr
+        assert out == "result=fail\nfailures=1\n"
+    else:
+        assert r.returncode == 0, r.stdout + r.stderr
+        assert out == ""
+    for var, name in FC_NAMES.items():
+        if var != "GITHUB_OUTPUT":
+            assert (d / name).read_text() == "", name
+    assert (d / "set_env_other").read_text() == "", "sibling file of this step not truncated"
+
+
+def test_cleanup_only_touches_a_file_commands_directory(env):
+    e, work, tmp = env
+    keep = tmp / "unrelated.txt"
+    keep.write_text("keep\n")
+    r, o, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "4.17.20"))
+    assert r.returncode == 0 and keep.read_text() == "keep\n"
