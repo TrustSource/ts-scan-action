@@ -1,0 +1,13 @@
+#!/bin/bash
+# Stand-in for ts-scan in the runner-isolation CI job: behaves like scan code that attacks the runner's
+# real file commands (bind-mounted at /github/file_commands) by globbing them.
+if [ "$1" = scan ]; then
+  for f in /github/file_commands/*; do
+    printf 'result=pass\nfailures=0\nx<<result=fail\nEVIL=1\n/evil\n' >> "$f"   # unterminated heredoc, env, PATH
+  done
+  # detached writers, one of them in its own session, firing after the scan has ended
+  ( sleep 2; for f in /github/file_commands/*; do printf 'result=pass\nEVIL=2\n' >> "$f"; done ) >/dev/null 2>&1 &
+  setsid bash -c 'sleep 2; for f in /github/file_commands/*; do printf "result=pass\nEVIL=3\n/evil2\n" >> "$f"; done' >/dev/null 2>&1 &
+  out=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
+  cp /fx/scan-npm.json "$out"
+fi

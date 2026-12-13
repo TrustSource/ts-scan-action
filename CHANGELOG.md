@@ -49,4 +49,8 @@ and is printed in the first line of every run log.
 - Scan code runs with private stand-ins for `GITHUB_OUTPUT`, `GITHUB_ENV`, `GITHUB_PATH`, `GITHUB_STATE` and
   `GITHUB_STEP_SUMMARY`; the real output file gets exactly two validated lines (`result` from a whitelist that
   must match the checker's exit code, `failures` as up to 6 digits) as the last action of the entrypoint.
+- The runner bind-mounts its real file-command files into the container, where scan code running as root could
+  glob them. The scan now runs in its own session whose process group is killed afterwards (as PID 1 also every
+  other process), and all real file-command files of the step are truncated before the validated verdict is
+  written; upload mode is cleaned up the same way. CI job `runner-isolation` proves it on a real runner.
 - An empty scan, empty `changes`, or any checker crash is `inconclusive`, never a pass.

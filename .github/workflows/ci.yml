@@ -31,3 +31,70 @@ jobs:
         with:
           persist-credentials: false
       - run: shellcheck entrypoint.sh
+
+  # Real-runner proof: scan code that globs the runner's real file commands must not change the step
+  # outputs, the environment or PATH of later steps.
+  runner-isolation:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: action
+
+      - name: Build the image
+        run: docker build -t ts-scan-action-test action
+
+      - name: Attack with a stub scanner that globs /github/file_commands
+        id: attack
+        working-directory: action
+        run: |
+          fc="$(dirname "$GITHUB_OUTPUT")"
+          args=()
+          for v in GITHUB_OUTPUT GITHUB_ENV GITHUB_PATH GITHUB_STATE GITHUB_STEP_SUMMARY; do
+            [ -n "${!v:-}" ] && args+=(-e "$v=/github/file_commands/$(basename "${!v}")")
+          done
+          rc=0
+          docker run --rm \
+            -v "$fc:/github/file_commands" \
+            -v "$PWD/tests/runner/ts-scan-evil:/usr/local/bin/ts-scan:ro" \
+            -v "$PWD/tests/fixtures:/fx:ro" \
+            -v "$PWD/tests/runner:/github/workspace" -w /github/workspace \
+            -e MODE=verify -e PAYLOAD=payload.json -e GITHUB_WORKSPACE=/github/workspace \
+            "${args[@]}" ts-scan-action-test || rc=$?
+          sleep 3   # let any surviving detached writer fire
+          echo "container exit code: $rc"
+          test "$rc" = 1
+
+      - name: Nothing the scan wrote reached the runner
+        env:
+          RESULT: ${{ steps.attack.outputs.result }}
+          FAILURES: ${{ steps.attack.outputs.failures }}
+        run: |
+          test "$RESULT" = fail
+          test "$FAILURES" = 1
+          test -z "${EVIL:-}"
+          case ":$PATH:" in *:/evil:* | *:/evil2:*) echo "PATH polluted"; exit 1 ;; esac
+
+      - name: Prepare a workspace with a small npm project
+        run: |
+          cp -r action/tests/fixtures/projects/npm/. .
+          cp action/tests/runner/payload.json payload.json
+
+      - name: Run the action itself in verify mode (must fail)
+        id: verify
+        uses: ./action
+        continue-on-error: true
+        with:
+          mode: verify
+          payload: payload.json
+
+      - name: The action reports fail through the runner
+        env:
+          OUTCOME: ${{ steps.verify.outcome }}
+          RESULT: ${{ steps.verify.outputs.result }}
+          FAILURES: ${{ steps.verify.outputs.failures }}
+        run: |
+          test "$OUTCOME" = failure
+          test "$RESULT" = fail
+          test "$FAILURES" = 1
