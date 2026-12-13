@@ -91,13 +91,15 @@ Assumptions pending ts-autofix #13 (payload contract): the `allowRemoval` field,
 
 - ts-scan 2.0.0 resolves Python packages from the environment it runs in, not from lock files (upstream ts-scan issue). Verify on pypi can report `unresolved` or the container's version.
 - `ts-scan upload` 2.0.0 exits 0 when the transfer fails ("Transfer failed" is printed); the action cannot tell (upstream ts-scan issue, unchanged from v1).
-- Scanners run workspace code as root in the container. The API key is kept out of their environment (re-exec, fd 3); their output is fenced against workflow commands; the verify checker runs isolated (`python -I`). Workspace code can still reach the runner's file-command files; the checker writes its outputs last.
+- Scanners run workspace code as root in the container. The API key is kept out of their environment (re-exec, fd 3); their output is fenced against workflow commands; the verify checker runs isolated (`python -I`). 
 - The image is amd64 only (the base image is).
 
 ## Security notes
 
 - The API key is passed to ts-scan **only through the environment** (`TS_UPLOAD_API_KEY`, the variable ts-scan reads itself). It is never a command line argument (those show up in process listings) and is never printed. Store it as a GitHub secret.
 - Verify mode needs **no secrets**: do not pass `api_key` to it.
+- Workspace code executed by the scan (package managers, ts-scan) cannot write to the runner's file commands (`GITHUB_OUTPUT`, `GITHUB_ENV`, `GITHUB_PATH`, `GITHUB_STEP_SUMMARY`, `GITHUB_STATE`): it only sees private stand-in files, and the entrypoint copies exactly two validated lines (`result`, `failures`) to the real output as its last action. Trust the verify `result` only together with the step outcome and exit code: 0 pass, 1 fail, 2 inconclusive.
+- `project_name` and `api_key` are `required: false` in `action.yml` because verify mode needs neither; upload mode checks them at runtime and fails with exit 1 if missing.
 - Third-party actions in this repository's CI are pinned by commit SHA.
 
 ## Updating the pins
