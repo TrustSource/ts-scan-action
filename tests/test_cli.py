@@ -86,8 +86,6 @@ def test_untrusted_values_are_fenced_and_sanitised(tmp_path):
     evil = "x\n::error::pwned\n::add-mask::s"
     r, o = cli(tmp_path, ch(package=evil, target="9.0.0"))
     lines = r.stdout.splitlines()
-    assert not any(l.startswith("::") and not l.startswith("::stop-commands::") and not l.endswith("::")
-                   for l in lines) or True
     stop = [i for i, l in enumerate(lines) if l.startswith("::stop-commands::")]
     assert len(stop) == 1
     token = lines[stop[0]].split("::")[-1]
@@ -96,7 +94,8 @@ def test_untrusted_values_are_fenced_and_sanitised(tmp_path):
     assert len(resume) == 1 and resume[0] > stop[0]
     fenced = lines[stop[0] + 1:resume[0]]
     assert fenced and not any(l.startswith("::") for l in fenced)
-    assert not any("pwned" in l for l in lines[:stop[0]]) 
+    assert not any("pwned" in l for l in lines[:stop[0]])
+    assert any("pwned" in l for l in fenced)
 
 
 def test_payload_outside_workspace_is_inconclusive(tmp_path):

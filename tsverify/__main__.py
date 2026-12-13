@@ -1,10 +1,11 @@
-"""python -m tsverify --payload FILE --scan FILE  ->  exit 0 pass, 1 fail, 2 inconclusive."""
+"""python -m tsverify --payload FILE --scan FILE [--workspace DIR]
+exit 0 pass, 1 fail, 2 inconclusive (anything that is not a clear pass or fail)."""
 import argparse
-import json
 import os
+import secrets
 import sys
 
-from .check import ScanError, collect_components, load_scan, verify
+from .check import ScanError, clean, collect_components, load_scan, read_json, verify
 
 
 def _out(result: str, failures: int):
@@ -14,26 +15,43 @@ def _out(result: str, failures: int):
             fp.write(f"result={result}\nfailures={failures}\n")
 
 
+def _inside(path: str, workspace: str) -> bool:
+    ws = os.path.realpath(workspace)
+    p = os.path.realpath(path)
+    return p == ws or p.startswith(ws.rstrip(os.sep) + os.sep)
+
+
+def _fenced(lines):
+    """Print lines that contain untrusted values between ::stop-commands:: and its resume token,
+    so the runner cannot interpret them as workflow commands (they are also sanitised)."""
+    token = secrets.token_hex(16)
+    print(f"::stop-commands::{token}")
+    for line in lines:
+        print(line)
+    print(f"::{token}::")
+
+
 def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="tsverify")
     ap.add_argument("--payload", required=True)
     ap.add_argument("--scan", required=True)
+    ap.add_argument("--workspace", help="the payload must resolve to a path inside this directory")
     a = ap.parse_args(argv)
     try:
-        try:
-            with open(a.payload) as fp:
-                payload = json.load(fp)
-        except (OSError, ValueError) as e:
-            raise ScanError(f"payload unreadable: {e}") from e
+        if a.workspace and not _inside(a.payload, a.workspace):
+            raise ScanError("payload path is outside the workspace")
+        payload = read_json(a.payload, "payload")
         res = verify(payload, collect_components(load_scan(a.scan)))
     except ScanError as e:
-        print(f"inconclusive: {e}")
+        _fenced([f"inconclusive: {clean(e)}"])
         _out("inconclusive", 0)
         return 2
-    for f in res.failures:
-        print(f"FAIL {f}")
+    except Exception as e:  # incl. RecursionError, MemoryError: never a pass, never a plain fail
+        _fenced([f"inconclusive: internal error {type(e).__name__}"])
+        _out("inconclusive", 0)
+        return 2
     n = len(res.failures)
-    print(f"result={res.result} failures={n}")
+    _fenced([f"FAIL {f}" for f in res.failures] + [f"result={res.result} failures={n}"])
     _out(res.result, n)
     return 0 if res.result == "pass" else 1
 

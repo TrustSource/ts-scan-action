@@ -16,6 +16,32 @@ from urllib.parse import unquote
 from .versions import VersionError, canonical_ecosystem, in_range, parse
 
 
+MAX_FILE_BYTES = 10 * 1024 * 1024
+_CONTROL = re.compile(r"[\x00-\x1f\x7f-\x9f\u2028\u2029]")
+
+
+def clean(value, limit: int = 200) -> str:
+    """Make an untrusted value safe for the log: no control characters (so no extra lines),
+    no leading `::` (workflow command), at most `limit` characters."""
+    s = _CONTROL.sub("?", str(value))
+    if len(s) > limit:
+        s = s[:limit - 3] + "..."
+    if s.startswith("::"):
+        s = "?" + s[1:]
+    return s
+
+
+def read_json(path, what: str):
+    try:
+        if Path(path).stat().st_size > MAX_FILE_BYTES:
+            raise ScanError(f"{what} larger than {MAX_FILE_BYTES // (1024 * 1024)} MB")
+        return json.loads(Path(path).read_text())
+    except ScanError:
+        raise
+    except (OSError, ValueError, RecursionError) as e:
+        raise ScanError(f"{what} unreadable: {type(e).__name__}") from e
+
+
 class ScanError(Exception):
     """Scan or payload unavailable or unusable: the verdict is inconclusive, never pass."""
 
@@ -28,8 +54,9 @@ class Failure:
     detail: str = ""
 
     def __str__(self):
-        res = ", ".join(self.resolved) if self.resolved else "none"
-        return f"{self.package}: resolved [{res}]: {self.rule}" + (f" ({self.detail})" if self.detail else "")
+        res = ", ".join(clean(v, 128) for v in self.resolved) if self.resolved else "none"
+        return (f"{clean(self.package)}: resolved [{res}]: {clean(self.rule)}"
+                + (f" ({clean(self.detail)})" if self.detail else ""))
 
 
 @dataclass
@@ -44,10 +71,7 @@ def _norm(name: str, eco: str) -> str:
 
 
 def load_scan(path) -> list:
-    try:
-        data = json.loads(Path(path).read_text())
-    except (OSError, ValueError) as e:
-        raise ScanError(f"scan result unreadable: {e}") from e
+    data = read_json(path, "scan result")
     if not isinstance(data, list) or not data or not all(isinstance(m, dict) and "dependencies" in m for m in data):
         raise ScanError("scan result has no modules (unexpected structure or empty scan)")
     return data
@@ -121,13 +145,18 @@ def _sort(versions, eco):
 def verify(payload, index: dict) -> Result:
     if not isinstance(payload, dict):
         raise ScanError("payload is not a JSON object")
-    changes = payload.get("changes", [])
-    if not isinstance(changes, list):
-        raise ScanError("payload.changes is not a list")
+    changes = payload.get("changes")
+    if not isinstance(changes, list) or not changes:
+        raise ScanError("payload.changes is missing, not a list or empty")
+    if not index:
+        raise ScanError("scan contains no components")
     failures: list = []
     for ch in changes:
         if not isinstance(ch, dict) or not ch.get("package"):
             raise ScanError("payload change without package")
+        advisories = ch.get("advisories") or []
+        if not isinstance(advisories, list) or not all(isinstance(a, dict) for a in advisories):
+            raise ScanError("payload advisories must be a list of objects")
         eco = canonical_ecosystem(ch.get("ecosystem", ""))
         pkg = ch["package"]
         seen, versions = _lookup(index, ch)
@@ -156,7 +185,7 @@ def verify(payload, index: dict) -> Result:
                 failures.append(Failure(pkg, resolved, "below-target", f"{s} < {ch['target']}"))
             if tmax is not None and v > tmax:
                 failures.append(Failure(pkg, resolved, "above-target-max", f"{s} > {ch['targetMax']}"))
-        for adv in ch.get("advisories") or []:
+        for adv in advisories:
             affected = adv.get("affected")
             if not affected:
                 failures.append(Failure(pkg, resolved, "unparsable-range", f"{adv.get('id', '?')}: no affected range"))

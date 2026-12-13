@@ -23,6 +23,9 @@ from typing import Iterable
 from packaging.version import InvalidVersion, Version as Pep440Version
 
 
+MAX_LEN = 128  # versions and range clauses; bounds regex work and integer conversion
+
+
 class VersionError(ValueError):
     pass
 
@@ -100,6 +103,17 @@ class MavenVersion:
 def parse(version: str, ecosystem: str):
     if not isinstance(version, str) or not version.strip():
         raise VersionError(f"empty version: {version!r}")
+    if len(version) > MAX_LEN:
+        raise VersionError(f"version longer than {MAX_LEN} characters")
+    try:
+        return _parse(version, ecosystem)
+    except VersionError:
+        raise
+    except ValueError as e:  # e.g. integer conversion limit
+        raise VersionError(str(e)) from e
+
+
+def _parse(version: str, ecosystem: str):
     eco = canonical_ecosystem(ecosystem)
     if eco == "pypi":
         try:
@@ -115,6 +129,8 @@ _CMP = re.compile(r"^\s*(<=|>=|<|>|==|=|!=)?\s*(\S+)\s*$")
 
 
 def _match_one(v, clause: str, ecosystem: str) -> bool:
+    if len(clause) > MAX_LEN:
+        raise VersionError(f"range clause longer than {MAX_LEN} characters")
     m = _CMP.match(clause)
     if not m:
         raise VersionError(f"bad range clause: {clause!r}")
@@ -129,6 +145,8 @@ def in_range(version, ranges: str | Iterable[str], ecosystem: str) -> bool:
         ranges = [ranges]
     v = parse(version, ecosystem) if isinstance(version, str) else version
     for rng in ranges:
+        if not isinstance(rng, str):
+            raise VersionError("range is not a string")
         clauses = [c for c in rng.split(",") if c.strip()]
         if not clauses:
             raise VersionError(f"empty range: {rng!r}")

@@ -157,7 +157,6 @@ def test_failure_text_is_sanitised():
         assert "\n" not in out and "\r" not in out and "\x1b" not in out
         assert len(out) < 1200
     assert not any(l.startswith("::") for l in text.splitlines())
-    assert "::stop-commands::" not in text.replace("?", "") or True
 
 
 def test_sanitise_helper():
