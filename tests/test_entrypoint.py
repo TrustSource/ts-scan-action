@@ -16,6 +16,7 @@ STUB = """#!/bin/bash
 # records argv and the key variable, never the key itself
 echo "$@" >> "$STUB_LOG"
 echo "KEYENV=${TS_UPLOAD_API_KEY:-}" >> "$STUB_LOG.env"
+env > "$STUB_LOG.env.$1"
 if [ "$1" = scan ]; then
   [ -n "${STUB_SCAN_FAIL:-}" ] && exit 3
   out=""; while [ $# -gt 0 ]; do [ "$1" = -o ] && out="$2"; shift; done
@@ -71,6 +72,39 @@ def test_upload_key_only_via_env_never_argv_or_log(env):
     assert "--api-key" not in " ".join(log)
     assert SECRET not in r.stdout and SECRET not in r.stderr
     assert f"KEYENV={SECRET}" in (tmp / "stub.log.env").read_text().splitlines()
+
+
+def test_key_absent_from_scan_environment_present_for_upload(env):
+    e, work, tmp = env
+    r, _, log, _ = run(env, PROJECT_NAME="p", API_KEY=SECRET, INPUT_API_KEY=SECRET)
+    assert r.returncode == 0, r.stdout + r.stderr
+    scan_env = (tmp / "stub.log.env.scan").read_text()
+    assert SECRET not in scan_env, "key visible to the scan (npm/mvn run on untrusted code)"
+    assert "API_KEY" not in scan_env
+    assert f"TS_UPLOAD_API_KEY={SECRET}" in (tmp / "stub.log.env.upload").read_text()
+
+
+def test_verify_key_absent_from_scan_environment(env):
+    e, work, tmp = env
+    r, o, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "4.17.20"), API_KEY=SECRET, INPUT_API_KEY=SECRET,
+                   TS_UPLOAD_API_KEY=SECRET)
+    assert r.returncode == 0
+    assert SECRET not in (tmp / "stub.log.env.scan").read_text()
+
+
+def test_verify_payload_outside_workspace_is_inconclusive(env):
+    e, work, tmp = env
+    (tmp / "outside.json").write_text((work / payload(tmp, "4.17.20")).read_text())
+    r, o, *_ = run(env, MODE="verify", PAYLOAD="../outside.json", GITHUB_WORKSPACE=str(work))
+    assert r.returncode == 2 and o["result"] == "inconclusive"
+    r, o, *_ = run(env, MODE="verify", PAYLOAD="payload.json", GITHUB_WORKSPACE=str(work))
+    assert r.returncode == 0
+
+
+def test_verify_crash_of_checker_is_inconclusive(env):
+    e, work, tmp = env
+    r, o, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "4.17.20"), PYTHON="/bin/false")
+    assert r.returncode == 2 and o["result"] == "inconclusive"
 
 
 def test_upload_explicit_tag_and_branch(env):

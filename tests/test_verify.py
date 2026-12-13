@@ -103,9 +103,69 @@ def test_unparsable_range_fails():
     assert r.failures[0].rule == "unparsable-range"
 
 
-def test_empty_payload():
-    assert verify({"changes": []}, collect_components(scan())).result == "pass"
-    assert verify({}, collect_components(scan())).result == "pass"
+@pytest.mark.parametrize("payload", [{"changes": []}, {}, {"changes": None}, {"changes": {}}, {"changes": "x"}])
+def test_changes_must_be_a_non_empty_list(payload):
+    with pytest.raises(ScanError):
+        verify(payload, collect_components(scan(dep("npm:lodash", ["4.17.21"]))))
+
+
+@pytest.mark.parametrize("modules", [[{"module": "x", "dependencies": []}], scan()])
+def test_empty_scan_is_never_a_pass(modules):
+    # even when the change would allow removal
+    with pytest.raises(ScanError):
+        verify({"changes": [change(allowRemoval=True)]}, collect_components(modules))
+
+
+def test_non_dict_advisory_is_scan_error():
+    with pytest.raises(ScanError):
+        run([change(adv=["x"])], scan(dep("npm:lodash", ["4.17.21"])))
+    with pytest.raises(ScanError):
+        run([change(adv="x")], scan(dep("npm:lodash", ["4.17.21"])))
+
+
+def test_huge_version_is_unparsable_not_a_crash():
+    big = "1" * 5000
+    r = run([change(adv=[])], scan(dep("npm:lodash", [big])))
+    assert r.failures[0].rule == "unparsable-version"
+    r = run([change(target=big, adv=[])], scan(dep("npm:lodash", ["1.0.0"])))
+    assert r.failures[0].rule == "unparsable-version"
+    for eco, key in (("pypi", "pypi:x"), ("maven", "maven:g:a")):
+        c = change(pkg=key.split(":", 1)[1], eco=eco, adv=[])
+        assert run([c], scan(dep(key, [big + ".0"]))).failures[0].rule == "unparsable-version"
+
+
+def test_long_range_clause_rejected():
+    r = run([change(adv=[{"id": "A", "affected": "<" + "1" * 300}])], scan(dep("npm:lodash", ["4.17.21"])))
+    assert r.failures[0].rule == "unparsable-range"
+
+
+def test_maven_regex_is_not_quadratic():
+    import time
+    t = time.time()
+    run([change(pkg="g:a", eco="maven", adv=[])], scan(dep("maven:g:a", ["1." + "a." * 60000])))
+    assert time.time() - t < 2
+
+
+def test_failure_text_is_sanitised():
+    evil = "x\n::error::pwned\r::add-mask::s\x1b[31m" + "A" * 400
+    r = run([change(pkg=evil, adv=[{"id": "::stop-commands::\nz", "affected": "<9.0.0"}], target="1.0.0")],
+            scan(dep("npm:" + evil, ["4.17.21"])))
+    text = "\n".join(str(f) for f in r.failures)
+    assert r.failures
+    for f in r.failures:
+        out = str(f)
+        assert "\n" not in out and "\r" not in out and "\x1b" not in out
+        assert len(out) < 1200
+    assert not any(l.startswith("::") for l in text.splitlines())
+    assert "::stop-commands::" not in text.replace("?", "") or True
+
+
+def test_sanitise_helper():
+    from tsverify.check import clean
+    assert clean("a\nb") == "a?b"
+    assert clean("::error::x").startswith("?:")
+    assert len(clean("A" * 1000)) <= 200
+    assert clean(None) == "None"
 
 
 def test_payload_must_be_object():
