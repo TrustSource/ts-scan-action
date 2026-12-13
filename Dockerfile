@@ -1,17 +1,16 @@
-# ts-scan 2.0.0 is not published on PyPI or Docker Hub yet (latest there: 1.10.0, which scans its own
-# environment instead of the workspace). It is installed from the exact commit of the 2.0.0 source.
-# To update the pin: set TS_SCAN_VERSION to the new release and TS_SCAN_REF to its tag or commit SHA,
-# or, once published, replace the git install by `pip install ts-scan==${TS_SCAN_VERSION}`.
-FROM python:3.12-slim
+# Base: the former image trustsource/ts-scan:latest (ts-scan 1.10.0 plus Maven, npm, Gradle, .NET, Mono,
+# Syft), pinned by digest so every package manager supported before stays available. It is amd64 only.
+# ts-scan 2.0.0 is not published on PyPI or Docker Hub yet, so it is installed on top from the exact
+# commit of its 2.0.0 source (the base ships 1.10.0, which scans its own environment, not the workspace).
+# To update the pins see README, section "Updating the pins".
+FROM trustsource/ts-scan@sha256:7baee04d1b98b3cac09646fa2b05d73b7acc0afd97739f1d700b5f5c3d79e10d
 
-# npm and maven: needed by the Node and Maven scanners. Gradle, .NET and Mono of the former
-# trustsource/ts-scan base image are not included (see README, limits).
 ARG TS_SCAN_VERSION=2.0.0
 ARG TS_SCAN_REF=e62f1de630a090ca40915b7a5320959cc1c3855d
 
 RUN apt-get update \
-    && apt-get install -y --no-install-recommends git ca-certificates npm maven \
-    && pip install --no-cache-dir packaging "ts-scan @ git+https://github.com/TrustSource/ts-scan.git@${TS_SCAN_REF}" \
+    && apt-get install -y --no-install-recommends git \
+    && pip install --no-cache-dir "ts-scan[analyse] @ git+https://github.com/TrustSource/ts-scan.git@${TS_SCAN_REF}" \
     && apt-get purge -y git && apt-get autoremove -y \
     && rm -rf /var/lib/apt/lists/* \
     && test "$(ts-scan --version | awk '{print $NF}')" = "${TS_SCAN_VERSION}"
@@ -21,4 +20,6 @@ COPY entrypoint.sh /entrypoint.sh
 COPY tsverify /tsverify
 RUN chmod +x /entrypoint.sh
 
+# The base image sets ENTRYPOINT ["ts-scan"] and WORKDIR /tmp/ts-scan; both are replaced here.
+WORKDIR /
 ENTRYPOINT ["/entrypoint.sh"]

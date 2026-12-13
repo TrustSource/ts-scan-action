@@ -84,7 +84,14 @@ Exit code 0: all pass. 1: at least one change fails, each is listed with package
 Limits:
 - Version order: npm uses SemVer, pypi PEP 440 (`packaging`), maven a numeric comparator that is not the full Maven `ComparableVersion` (unknown qualifiers rank low; `1.0-1` is read as `1.0.1`).
 - ts-scan 2.0.0 resolves Python packages from the environment it runs in (importlib metadata), not from lock files. In the action container that is the container, so a Python package from the workspace can be `unresolved` or show the container's version. Treat pypi verification as limited until ts-scan reads lock files.
-- Only npm and Maven tooling is in the image. Gradle, .NET and Mono were part of the former `trustsource/ts-scan` base image and are not included.
+
+Assumptions pending ts-autofix #13 (payload contract): the `allowRemoval` field, the `ecosystem` spellings (`npm`, `pypi`/`pip`, `maven`), `changes` at the top level and the Maven package name as `group:artifact` or purl may change.
+
+## Known limitations
+
+- ts-scan 2.0.0 resolves Python packages from the environment it runs in, not from lock files (upstream ts-scan issue). Verify on pypi can report `unresolved` or the container's version.
+- `ts-scan upload` 2.0.0 exits 0 when the transfer fails ("Transfer failed" is printed); the action cannot tell (upstream ts-scan issue, unchanged from v1).
+- The image is amd64 only (the base image is).
 
 ## Security notes
 
@@ -92,9 +99,12 @@ Limits:
 - Verify mode needs **no secrets**: do not pass `api_key` to it.
 - Third-party actions in this repository's CI are pinned by commit SHA.
 
-## ts-scan version pin
+## Updating the pins
 
-The image installs ts-scan 2.0.0 from an exact commit, because 2.0.0 is not yet published on PyPI or Docker Hub (latest there: 1.10.0, which scans its own environment rather than the workspace). To update the pin, change the build args `TS_SCAN_VERSION` and `TS_SCAN_REF` in the `Dockerfile` (tag or commit SHA of the new release) and rebuild. Once a release is on PyPI, replace the git install by `pip install ts-scan==<version>`. Dependabot cannot update this pin; review ts-scan releases manually.
+The image has two pins in the `Dockerfile`:
+
+- **Base image** `trustsource/ts-scan@sha256:...`: the former `latest` image with all package managers (Maven, npm, Gradle, .NET, Mono, Syft), pinned by digest. Get a newer digest with `docker buildx imagetools inspect trustsource/ts-scan:<tag>` (or the Docker Hub tags API), replace the digest, rebuild. Dependabot (docker) proposes digest updates.
+- **ts-scan** `TS_SCAN_VERSION` and `TS_SCAN_REF`: ts-scan 2.0.0 is not yet on PyPI or Docker Hub (latest there: 1.10.0, which scans its own environment, not the workspace), so it is installed over the base from the exact commit. The build fails if `ts-scan --version` differs from `TS_SCAN_VERSION`. Set both args to the new release (tag or commit SHA) and rebuild. Once a release is on PyPI, use `pip install ts-scan[analyse]==<version>`. The pin stays a commit until ts-scan 2.0.0 is released.
 
 ## Roadmap
 

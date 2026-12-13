@@ -18,10 +18,15 @@ and is printed in the first line of every run log.
 
 ### Changed
 - `project_name` and `api_key` are required only in upload mode (checked in the entrypoint).
-- ts-scan is pinned to 2.0.0 (exact commit, build arg `TS_SCAN_REF`) instead of `trustsource/ts-scan:latest`;
-  the image is now based on `python:3.12-slim` with npm and Maven. Gradle, .NET and Mono are no longer
-  in the image.
+- ts-scan is pinned to 2.0.0 (exact commit, build arg `TS_SCAN_REF`) instead of `trustsource/ts-scan:latest`.
+  The image is based on the former `latest` image, pinned by digest, so all package managers stay available
+  (Maven, npm, Gradle, .NET, Mono); ts-scan 2.0.0 is installed on top.
 - The project name is logged masked.
+
+### Known limitations
+- Upstream ts-scan 2.0.0: Python packages are resolved from the scanner's own environment, so verify on pypi
+  is limited; `ts-scan upload` exits 0 when the transfer fails.
+- Payload fields `allowRemoval` and the `ecosystem` spellings are assumptions pending ts-autofix #13.
 
 ### Security
 - The API key reaches ts-scan only through the environment (`TS_UPLOAD_API_KEY`), never as the
