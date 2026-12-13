@@ -11,15 +11,16 @@ Version: see [`VERSION`](VERSION) and [`CHANGELOG.md`](CHANGELOG.md). The versio
 - Scans multiple dependency management systems (npm, Maven, Python, ...)
 - `upload` mode (default): scan and upload the result to TrustSource
 - `verify` mode: scan and check the result against a payload of fixes, no upload and no secret
-- Runs in a slim Docker container (about 0.75 GB; v1 was 3.19 GB)
+- Runs in a slim Docker container (about 0.67 GB; v1 was 3.19 GB)
 
 ## Upgrading from v1 (breaking changes in v2)
 
 v2 is a major release. The image no longer contains Gradle, .NET, Mono, Scancode, SCANOSS or ts-deepscan, and ts-scan is installed without its optional extra `analyse`. Compared with v1 this means:
 
 - **Gradle, .NET (NuGet) and Mono projects are no longer scanned** (the tools are not in the image).
-- **The `analyse` features of ts-scan are gone**: license text analysis (Scancode / ts-deepscan), SCANOSS snippet matching and the deepscans they produce. `ts-scan scan` prints a hint ("Skipped license text analysis because ts-deepscan is not installed") and carries on.
-- Supported: npm, pip (PyPI) and Maven, plus Syft.
+- **The `analyse` features of ts-scan are gone**: license text analysis (Scancode / ts-deepscan), SCANOSS snippet matching and the deepscans they produce. `ts-scan scan` prints the hint `Skipped generic file analysis because ts-deepscan is not installed. Install it with: pip install "ts-scan[analyse]"` and carries on. **That advice does not apply in this image**: the action image is fixed, installing the extra at run time is not possible, and it would not be supported. Stay on `@v1` if you need the analysis.
+- **Syft is not in the image**, so `ts-scan scan --use-syft` is not available in v2.
+- Supported: npm, pip (PyPI) and Maven.
 
 If you need any of these, **stay on `@v1`**.
 
@@ -87,7 +88,8 @@ Verify mode scans the workspace and checks, for every entry of `changes[]` in th
 
 - every resolved version of the package is `>= target` and, if `targetMax` is set, `<= targetMax` (null: no upper bound);
 - no advisory `affected` range matches any resolved version (comma = AND, list = OR);
-- a package missing from the resolved tree is `unresolved` and fails, unless the change sets `"allowRemoval": true`.
+- a package missing from the resolved tree is `unresolved` and fails (exit 1), unless the change sets `"allowRemoval": true`. Why: the package the fix changed must still be present in the scan; if it is gone, the fix is not verified (a removal is only accepted when the payload says so);
+- a scan that finds no components at all (for example an empty project directory with only the payload file) is `inconclusive` (exit 2), never a pass, also with `allowRemoval`.
 
 Payload fields used: `changes[].package`, `ecosystem` (`npm`, `pypi`/`pip`, `maven`), optional `purl`, `target`, `targetMax`, `allowRemoval`, `advisories[].id`, `advisories[].affected`.
 
@@ -102,10 +104,12 @@ Assumptions pending ts-autofix #13 (payload contract): the `allowRemoval` field,
 ## Known limitations
 
 - ts-scan 2.0.0 resolves Python packages from the environment it runs in, not from lock files (upstream ts-scan issue). Verify on pypi can report `unresolved` or the container's version.
-- `ts-scan upload` 2.0.0 exits 0 when the transfer fails ("Transfer failed" is printed); the action cannot tell (upstream ts-scan issue, unchanged from v1).
-- Scanners run workspace code as root in the container. The API key is kept out of their environment (re-exec, fd 3); their output is fenced against workflow commands; the verify checker runs isolated (`python -I`). 
+- `ts-scan upload` 2.0.0 may exit 0 on some transfer failures (e.g. HTTP errors; it prints "Transfer failed"); a refused connection gives exit 1. The action fails (exit 1) in both cases: it checks the exit code and the "Transfer failed" line in the upload output (upstream ts-scan issue; v1 did not detect the first case).
+- npm lifecycle scripts of the scanned project do not run: ts-scan runs `npm install --ignore-scripts --omit=dev` unless `--node:enableLifecycleScripts` is given, which the action never does (tested with a fixture in `tests/test_slim_image.py`, including a positive control). This holds for npm only: Maven runs `mvn dependency:tree` and `dependency:sources` on the project's `pom.xml`, so plugins and build extensions declared there (and `.mvn/extensions.xml`) are resolved and executed as root; that is not prevented and not tested.
+- The npm scan runs a real `npm install` in your workspace: it creates `node_modules` and may write `package-lock.json`.
+- Scanners run workspace code as root in the container (not npm lifecycle scripts, see above). The API key is kept out of their environment (re-exec, fd 3); their output is fenced against workflow commands; the verify checker runs isolated (`python -I`). 
 - Full isolation of untrusted scan code needs a separate unprivileged scan container (see Security notes, docker.sock); a negative control for the `runner-isolation` CI job (showing it fails without the cleanup) is a follow-up.
-- The image is multi-arch capable (amd64 and arm64; the base `python:3.12-slim` and Syft are pinned per architecture). GitHub-hosted runners build the amd64 image.
+- The image is multi-arch capable (amd64 and arm64; the base `python:3.12-slim` is pinned by a multi-arch index digest). GitHub-hosted runners build the amd64 image.
 - Gradle, .NET and Mono projects are not scanned (removed in v2, see "Upgrading from v1").
 
 ## Security notes
@@ -123,7 +127,6 @@ Assumptions pending ts-autofix #13 (payload contract): the `allowRemoval` field,
 The image has these pins in the `Dockerfile`:
 
 - **Base image** `python:3.12-slim@sha256:...` (multi-arch index digest, amd64 and arm64). Get a newer digest with `docker buildx imagetools inspect python:3.12-slim`, replace the digest, rebuild. Dependabot (docker) proposes digest updates. Node/npm, Maven and a headless JRE come from the Debian packages of that base.
-- **Syft** `SYFT_VERSION` plus `SYFT_SHA256_AMD64` / `SYFT_SHA256_ARM64`: the build downloads the release tarball and verifies it against the checksums pinned in the `Dockerfile`. Take the new checksums from `syft_<version>_checksums.txt` of the release.
 - **ts-scan** `TS_SCAN_VERSION` and `TS_SCAN_REF`: ts-scan 2.0.0 is a major upgrade that is not yet released to Docker Hub `latest` or PyPI on purpose (v1 pipelines must not break), so it is installed from the exact commit, **without** `[analyse]`. The build fails if `ts-scan --version` differs from `TS_SCAN_VERSION`. Once 2.0.0 is released, replace the commit pin by `pip install ts-scan==<version>` (still without `[analyse]`).
 
 ## Notes

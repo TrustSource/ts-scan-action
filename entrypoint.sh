@@ -149,7 +149,15 @@ upload)
 
     if [ -f "$SCAN_FILE" ]; then
         echo "...uploading scan result to TrustSource..."
-        TS_UPLOAD_API_KEY="$upload_key" fenced ts-scan upload --project-name "$PROJECT_NAME" "$SCAN_FILE"
+        # ts-scan 2.0.0 prints "Transfer failed" and still exits 0 on HTTP errors (a refused connection
+        # exits 1 by itself). The output is kept to catch the first case; the nonzero exit the second.
+        upload_log="$(umask 077 && mktemp -d)/upload.log"
+        TS_UPLOAD_API_KEY="$upload_key" fenced ts-scan upload --project-name "$PROJECT_NAME" "$SCAN_FILE" 2>&1 \
+            | tee "$upload_log"
+        if grep -q 'Transfer failed' "$upload_log"; then
+            echo "Error: ts-scan upload reported 'Transfer failed' (it exited 0 anyway)"
+            exit 1
+        fi
     else
         echo "Error: scan produced no result file"
         exit 1

@@ -28,6 +28,8 @@ if [ "$1" = scan ] && [ -n "${STUB_SCAN_EVIL:-}" ]; then
   echo "result<<EOF" >> "$GITHUB_OUTPUT"
   echo "result=pass" >> "$GITHUB_OUTPUT"
 fi
+[ "$1" = upload ] && [ -n "${STUB_UPLOAD_ECHO:-}" ] && echo "$STUB_UPLOAD_ECHO"
+[ "$1" = upload ] && [ -n "${STUB_UPLOAD_FAIL:-}" ] && exit 1
 echo "KEYENV=${TS_UPLOAD_API_KEY:-}" >> "$STUB_LOG.env"
 env > "$STUB_LOG.env.$1"
 if [ "$1" = scan ]; then
@@ -353,3 +355,35 @@ def test_cleanup_only_touches_a_file_commands_directory(env):
     keep.write_text("keep\n")
     r, o, *_ = run(env, MODE="verify", PAYLOAD=payload(tmp, "4.17.20"))
     assert r.returncode == 0 and keep.read_text() == "keep\n"
+
+
+def test_upload_exit_0_with_transfer_failed_message_is_a_failure(env):
+    """ts-scan 2.0.0 prints 'Transfer failed' and exits 0 on HTTP errors."""
+    r, _, log, _ = run(env, PROJECT_NAME="p", API_KEY=SECRET, STUB_UPLOAD_ECHO="\x1b[31m\u2718 Transfer failed\x1b[0m")
+    assert r.returncode == 1, r.stdout
+    assert any(l.startswith("upload") for l in log)
+    assert "upload completed" not in r.stdout
+
+
+def test_upload_nonzero_exit_is_a_failure(env):
+    r, *_ = run(env, PROJECT_NAME="p", API_KEY=SECRET, STUB_UPLOAD_FAIL="1")
+    assert r.returncode == 1 and "upload completed" not in r.stdout
+
+
+@pytest.mark.parametrize("scan_json", ["[]", '[{"module":"x","dependencies":[]}]'])
+@pytest.mark.parametrize("allow_removal", ["false", "true"])
+def test_verify_scan_without_components_is_inconclusive_exit_2(env, scan_json, allow_removal):
+    e, work, tmp = env
+    (tmp / "empty.json").write_text(scan_json)
+    (work / "payload.json").write_text('{"changes":[{"package":"lodash","ecosystem":"npm","target":"4.17.20",'
+                                       f'"allowRemoval":{allow_removal},"advisories":[]}}]}}')
+    r, o, *_ = run(env, MODE="verify", PAYLOAD="payload.json", STUB_SCAN_JSON=str(tmp / "empty.json"))
+    assert r.returncode == 2, r.stdout + r.stderr
+    assert o == {"result": "inconclusive", "failures": "0"}
+
+
+def test_verify_package_missing_from_scan_is_fail_exit_1(env):
+    e, work, tmp = env
+    (work / "payload.json").write_text('{"changes":[{"package":"left-pad","ecosystem":"npm","target":"1.3.0","advisories":[]}]}')
+    r, o, *_ = run(env, MODE="verify", PAYLOAD="payload.json")
+    assert r.returncode == 1 and o == {"result": "fail", "failures": "1"} and "unresolved" in r.stdout

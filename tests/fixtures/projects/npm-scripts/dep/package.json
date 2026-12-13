@@ -1,0 +1,2 @@
+{"name": "fx-dep", "version": "1.0.0",
+ "scripts": {"postinstall": "node -e \"require('fs').writeFileSync(process.env.INIT_CWD+'/MARKER-dep-postinstall','x')\""}}

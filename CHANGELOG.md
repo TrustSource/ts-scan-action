@@ -9,7 +9,9 @@ and is printed in the first line of every run log.
 ### Removed (breaking compared with v1; stay on `@v1` if you need them)
 - Gradle, .NET and Mono are no longer in the image: Gradle, NuGet/.NET and Mono projects are not scanned.
 - The `analyse` features of ts-scan: Scancode (license text analysis), SCANOSS and ts-deepscan are not installed.
-  `ts-scan scan` skips the analysis with a hint and continues.
+  `ts-scan scan` skips the analysis with a hint and continues; its advice to install `ts-scan[analyse]` does not apply in this image.
+- Syft binary: `ts-scan scan --use-syft` is not available in v2 (Syft cannot run inside a Docker container
+  without privileges).
 
 ### Added
 - `mode: verify | upload` (default `upload`). Verify mode scans the workspace, uploads nothing and needs
@@ -25,17 +27,20 @@ and is printed in the first line of every run log.
 ### Changed
 - `project_name` and `api_key` are required only in upload mode (checked in the entrypoint).
 - Slim image: `python:3.12-slim` (digest-pinned, amd64 and arm64) instead of `trustsource/ts-scan:latest`
-  (3.19 GB, amd64 only); about 0.75 GB. Contains Node/npm, Maven with a headless JRE and Syft (pinned
-  version and checksum). Supported scans: npm, pip, Maven.
+  (3.19 GB, amd64 only); about 0.67 GB. Contains Node/npm and Maven with a headless JRE. Supported scans: npm, pip, Maven.
 - ts-scan is installed from the exact 2.0.0 commit (build arg `TS_SCAN_REF`), without the extra `[analyse]`.
   Reason for the commit pin: ts-scan 2.0.0 is a major upgrade that is deliberately not released to Docker Hub
   `latest` yet, so v1 users' pipelines are not broken. Replace the pin by the release once ts-scan 2.0.0 is released.
 - The project name is logged masked.
+- Upload mode fails (exit 1) when `ts-scan upload` prints "Transfer failed" even though it exits 0.
+- Verify mode: a scan without any component is `inconclusive` (exit 2), a package missing from the scan is `fail` (exit 1).
 - There is no `module` input: TrustSource assigns the module via the root component of the scan.
 
 ### Known limitations
 - Upstream ts-scan 2.0.0: Python packages are resolved from the scanner's own environment, so verify on pypi
-  is limited; `ts-scan upload` exits 0 when the transfer fails.
+  is limited; `ts-scan upload` may exit 0 on some transfer failures (e.g. HTTP errors); a refused connection gives exit 1
+  (the action handles both as failure).
+- npm lifecycle scripts of the scanned project do not run (`--ignore-scripts`); Maven plugins/extensions of the project's pom do.
 - Scanners (npm, Maven, ts-scan itself) execute workspace code as root in the container; the runner's
   file-command paths are not exposed to them (see Security), but the container is not a sandbox.
 - docker.sock: the runner mounts it into Docker actions, so scan code running as root can start a sibling
