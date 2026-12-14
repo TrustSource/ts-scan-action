@@ -40,7 +40,8 @@ and is printed in the first line of every run log.
 - Upstream ts-scan 2.0.0: Python packages are resolved from the scanner's own environment, so verify on pypi
   is limited; `ts-scan upload` may exit 0 on some transfer failures (e.g. HTTP errors); a refused connection gives exit 1
   (the action handles both as failure).
-- npm lifecycle scripts of the scanned project do not run (`--ignore-scripts`); Maven plugins/extensions of the project's pom do.
+- npm lifecycle scripts of the scanned project do not run (`--ignore-scripts`).
+- Maven: ts-scan runs `mvn dependency:tree`, `dependency:sources` and `help:*` on your `pom.xml`. Maven then loads and runs code that your repository controls: build extensions (`<extensions>`, `.mvn/extensions.xml`), plugin dependencies, JVM options in `.mvn/jvm.config` and `.mvn/maven.config`, and artifacts from the repositories your pom declares. This runs as root in the action container with your workspace and your checkout credentials. Neither Maven nor ts-scan offers an option to prevent it (`-o` does not). It is the same trust you give your own `mvn` build. Only scan code you trust. In verify mode, do not run the action on pull requests from untrusted forks or authors. A separate unprivileged scan container is planned as a follow-up.
 - Scanners (npm, Maven, ts-scan itself) execute workspace code as root in the container; the runner's
   file-command paths are not exposed to them (see Security), but the container is not a sandbox.
 - docker.sock: the runner mounts it into Docker actions, so scan code running as root can start a sibling
