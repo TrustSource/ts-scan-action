@@ -1,21 +1,46 @@
 name: 'TrustSource TS-Scan Action'
-description: 'GitHub Action to scan repository content using TrustSource TS-Scan'
+description: 'GitHub Action to scan repository content (npm, pip, Maven) using TrustSource TS-Scan; upload the result or verify a fix. v2 has no Gradle, .NET, Mono or analyse features: use @v1 for those.'
 author: 'TrustSource'
 
 inputs:
+  mode:
+    description: '"upload" (default): scan and upload to TrustSource. "verify": scan only and check the result against a payload, no upload, no API key.'
+    required: false
+    default: 'upload'
   project_name:
-    description: 'Project name'
-    required: true
+    description: 'Project name (required in upload mode)'
+    required: false
   api_key:
-    description: 'TrustSource API Key'
-    required: true
+    description: 'TrustSource API key (required in upload mode). Passed to ts-scan through the environment only.'
+    required: false
+  payload:
+    description: 'verify mode: path (relative to the workspace) of the payload JSON with the changes to verify'
+    required: false
+  tag:
+    description: 'upload mode: VCS tag or commit SHA stored with the scan'
+    required: false
+    default: ${{ github.sha }}
+  branch:
+    description: 'upload mode: VCS branch stored with the scan'
+    required: false
+    default: ${{ github.ref_name }}
+
+outputs:
+  result:
+    description: 'verify mode: pass, fail or inconclusive'
+  failures:
+    description: 'verify mode: number of failing checks'
 
 runs:
   using: 'docker'
   image: 'Dockerfile'
   env:
+    MODE: ${{ inputs.mode }}
     PROJECT_NAME: ${{ inputs.project_name }}
     API_KEY: ${{ inputs.api_key }}
+    PAYLOAD: ${{ inputs.payload }}
+    TAG: ${{ inputs.tag }}
+    BRANCH: ${{ inputs.branch }}
 
 branding:
   icon: 'shield'

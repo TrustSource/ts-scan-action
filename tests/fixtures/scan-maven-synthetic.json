@@ -1,0 +1,21 @@
+[
+  {
+    "module": "demo",
+    "moduleId": "maven:com.example:demo",
+    "dependencies": [
+      {
+        "name": "demo", "type": "maven", "key": "maven:com.example:demo", "namespace": "com.example",
+        "versions": ["1.0.0"],
+        "dependencies": [
+          {
+            "name": "log4j-core", "type": "maven", "key": "maven:org.apache.logging.log4j:log4j-core",
+            "namespace": "org.apache.logging.log4j", "versions": ["2.14.1"], "dependencies": [],
+            "meta": {"purl": "pkg:maven/org.apache.logging.log4j/log4j-core@2.14.1"}
+          }
+        ],
+        "meta": {"purl": "pkg:maven/com.example/demo@1.0.0"}
+      }
+    ],
+    "source": "/github/workspace", "deepscans": {}
+  }
+]

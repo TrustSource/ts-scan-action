@@ -1,0 +1,7 @@
+{"name": "fx-scripts", "version": "1.0.0",
+ "dependencies": {"fx-dep": "file:./dep"},
+ "scripts": {
+  "preinstall": "node -e \"require('fs').writeFileSync(process.env.INIT_CWD+'/MARKER-root-preinstall','x')\"",
+  "install": "node -e \"require('fs').writeFileSync(process.env.INIT_CWD+'/MARKER-root-install','x')\"",
+  "postinstall": "node -e \"require('fs').writeFileSync(process.env.INIT_CWD+'/MARKER-root-postinstall','x')\"",
+  "prepare": "node -e \"require('fs').writeFileSync(process.env.INIT_CWD+'/MARKER-root-prepare','x')\""}}
